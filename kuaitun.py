@@ -98,7 +98,7 @@ def ensure_xray(custom_path: str | None = None) -> Path:
 def parse_x25519(output: str) -> tuple[str, str]:
     """兼容 Xray 新旧版本的 x25519 输出字段"""
     priv = re.search(r"Private\s*key:\s*(\S+)", output, re.IGNORECASE)
-    pub = re.search(r"(?:Public\s*key|Password):\s*(\S+)", output, re.IGNORECASE)
+    pub = re.search(r"(?:Public\s*key|Password)(?:\s*\([^)]*\))?:\s*(\S+)", output, re.IGNORECASE)
     if not priv or not pub:
         sys.exit(f"[kuaitun] 无法解析 x25519 输出:\n{output}")
     return priv.group(1), pub.group(1)
