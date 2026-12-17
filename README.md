@@ -6,7 +6,7 @@ A minimalist, zero-dependency CLI wrapper around **[Xray-core](https://github.co
 
 **Batteries included**: Multi-platform `Xray-core` binaries and shared smart-routing databases (`geoip.dat`, `geosite.dat`) are already bundled inside `core/`. No extra downloads, no hand-written JSON files, no domain name, and no SSL certificate required.
 
-Deploy on your Ubuntu server with **one command**, and connect from your computer with **two letters (`kt`)**.
+Deploy on your Ubuntu VM with **one command**, and connect from your computer with **two letters (`kt`)**.
 
 ---
 
@@ -23,7 +23,7 @@ Deploy on your Ubuntu server with **one command**, and connect from your compute
 
 You only need two things:
 
-1. **An Ubuntu / Debian server (VPS)** with a public IP address and `sudo` access (e.g., Google Cloud, AWS, Vultr, DigitalOcean, etc.).
+1. **An Ubuntu / Debian VM (VPS)** with a public IP address and `sudo` access (e.g., Google Cloud, AWS, Vultr, DigitalOcean, etc.).
    - Ubuntu comes with Python 3 pre-installed—nothing extra to install on the server.
 2. **Your personal computer** (Windows 10/11, macOS, or Linux) with **Git** and **Python 3.9+** installed.
    - Check in PowerShell / Terminal: `python --version` (or `python3 --version`).
@@ -33,7 +33,7 @@ You only need two things:
 
 ## Part 1: Set Up Your Ubuntu Server (Takes ~2 Minutes)
 
-Suppose you just created a fresh Ubuntu server. Follow these 4 steps in order:
+Suppose you just created a fresh Ubuntu VM. Follow these 4 steps in order:
 
 ### Step 1: Open Port `443` in Your Cloud Firewall
 
@@ -42,21 +42,22 @@ Suppose you just created a fresh Ubuntu server. Follow these 4 steps in order:
 - **Google Cloud (GCP)**: `VPC network` → `Firewall` → `Create firewall rule` → Direction: `Ingress`, Targets: `All instances in the network` (or your tag), Source IPv4 ranges: `0.0.0.0/0`, Protocols and ports: check `TCP` and enter `443` → `Create`.
 - **AWS EC2**: `Security Groups` → `Inbound rules` → `Add rule` → Type: `HTTPS` (Port `443`), Source: `Anywhere-IPv4 (0.0.0.0/0)` → `Save`.
 - **Vultr / DigitalOcean / Others**: Allow inbound `TCP 443` in the firewall / security group panel.
-- **If you enabled Ubuntu's local firewall (`ufw`)**: Also run `sudo ufw allow 443/tcp` on the server.
+- **If you enabled Ubuntu's local firewall (`ufw`)**: Also run `sudo ufw allow 443/tcp` inside the Ubuntu terminal.
 
 > **Port 443 already in use?** (e.g., by Nginx or Caddy) Just open another port like `8443` in the firewall, and add `--port 8443` in Step 3 below.
 
-### Step 2: Log Into Your Ubuntu Server
+### Step 2: Open Your Ubuntu VM Terminal Directly (No Local SSH Setup Needed!)
 
-Open PowerShell / Terminal on your computer and SSH into your server (replace `ubuntu` and `YOUR_SERVER_IP` with your own username and IP):
+You do **not** need to configure local SSH keys or remote SSH development tools. Just open the built-in browser terminal directly from your cloud provider's dashboard:
 
-```bash
-ssh ubuntu@YOUR_SERVER_IP
-```
+- **Google Cloud (GCP)**: Go to `Compute Engine` → `VM instances` → click the **`SSH`** button next to your Ubuntu VM to open the browser terminal.
+- **AWS EC2**: Select your instance → click **`Connect`** → choose **`EC2 Instance Connect`** → **`Connect`**.
+- **Vultr / DigitalOcean / Linode**: Click the **`Console`** or **`Launch Console`** button on your VM page.
+- *(Optional)* If you already have local SSH configured, you can of course connect via `ssh <username>@<SERVER_IP>`.
 
-### Step 3: Clone & Start the Server
+### Step 3: Clone & Start the Server Inside Ubuntu
 
-Run these 4 commands on your Ubuntu server:
+Paste and run these 4 commands directly inside your Ubuntu VM terminal:
 
 ```bash
 git clone https://github.com/GallantTarry/kuaitun.git
@@ -83,7 +84,7 @@ vless://xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx@YOUR_SERVER_IP:443?encryption=none&
 ```
 
 > **Keep this link secret.** Anyone who has it can route traffic through your server.  
-> You can now close the SSH session—the server stays running in the background. (Need the link again later? Run `sudo kt uri` on the server.)
+> You can now close the Ubuntu browser terminal—the server stays running in the background. (Need the link again later? Run `sudo kt uri` on the server.)
 
 ---
 
@@ -165,6 +166,72 @@ Just copy the URI (`sudo kt uri` on the server) and import from clipboard.
 
 ---
 
+## Upgrading (If You Already Installed an Older Version)
+
+### Upgrade on Your Ubuntu Server
+
+If you previously cloned `kuaitun` and want to update cleanly (this avoids `git pull` merge conflicts while keeping your existing credentials intact):
+
+```bash
+cd ~/kuaitun
+git fetch --all && git reset --hard origin/main
+bash install.sh
+sudo kt serve --daemon
+```
+
+### Upgrade on Your Local Computer
+
+Enter your local `kuaitun` folder and reinstall:
+
+```bash
+cd kuaitun
+git fetch --all && git reset --hard origin/main
+pip install --upgrade .
+```
+
+---
+
+## Complete Uninstall Guide
+
+### Uninstall on Ubuntu Server
+
+Run these commands in your Ubuntu VM terminal to completely stop the service, remove global commands, and wipe all files:
+
+```bash
+# 1. Stop and remove the systemd background service
+sudo systemctl disable --now kuaitun
+sudo rm -f /etc/systemd/system/kuaitun.service
+sudo systemctl daemon-reload
+
+# 2. Remove global commands
+sudo rm -f /usr/local/bin/kuaitun /usr/local/bin/kt
+
+# 3. Remove saved credentials, configs, and the cloned folder
+sudo rm -rf /root/.kuaitun
+rm -rf ~/.kuaitun ~/kuaitun
+```
+
+### Uninstall on Local Computer
+
+1. Make sure `kt` is stopped cleanly with **`Ctrl + C`** (so your OS system proxy is already restored).
+2. Remove the CLI package:
+   ```bash
+   pip uninstall -y kuaitun
+   ```
+3. Delete saved local profiles and the cloned folder:
+   - **Windows (PowerShell)**:
+     ```powershell
+     Remove-Item -Recurse -Force "$HOME\.kuaitun"
+     ```
+     *(Then delete your cloned `kuaitun` folder manually.)*
+   - **macOS / Linux**:
+     ```bash
+     rm -rf ~/.kuaitun
+     ```
+     *(Then delete your cloned `kuaitun` folder.)*
+
+---
+
 ## Command Reference
 
 ### Local Computer (Client)
@@ -214,7 +281,10 @@ OS system proxy covers browsers and most desktop apps, while terminal commands o
 - **Windows PowerShell**: `$env:HTTP_PROXY="http://127.0.0.1:10809"; $env:HTTPS_PROXY="http://127.0.0.1:10809"`
 - **macOS / Linux**: `export http_proxy=http://127.0.0.1:10809 https_proxy=http://127.0.0.1:10809`
 
-**5. `Permission denied` when running `install.sh` or `xray` on Ubuntu.**
+**5. `git clone` says `destination path 'kuaitun' already exists` on Ubuntu.**
+You already downloaded an older copy before. Follow the **Upgrading** section above (`git fetch --all && git reset --hard origin/main`) to overwrite it cleanly, or uninstall it first.
+
+**6. `Permission denied` when running `install.sh` or `xray` on Ubuntu.**
 Run `bash install.sh` instead of `./install.sh`. `kuaitun` automatically adds execute permission (`chmod +x`) to the bundled `xray` binary on startup.
 
 ---

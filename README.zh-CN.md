@@ -6,7 +6,7 @@
 
 **真正开箱即用**：仓库的 `core/` 目录里已经内置了全平台 `Xray-core` 内核和共享智能分流库（`geoip.dat`、`geosite.dat`）。克隆下来直接跑，**无需联网二次下载内核，无需买域名，无需申请证书，也不用手写任何 JSON 配置**。
 
-在你的 Ubuntu 服务器上 **1 条命令部署**，在本地电脑上只需敲 **2 个字母（`kt`）即可连接**。
+在你的 Ubuntu 虚拟机上 **1 条命令部署**，在本地电脑上只需敲 **2 个字母（`kt`）即可连接**。
 
 ---
 
@@ -23,7 +23,7 @@
 
 只需要准备好两样东西：
 
-1. **一台海外 Ubuntu / Debian 服务器（VPS）**：拥有公网 IP 和 `sudo` 权限（如 Google Cloud、AWS、Vultr、DigitalOcean 等）。
+1. **一台海外 Ubuntu / Debian 虚拟机（云服务器）**：拥有公网 IP 和 `sudo` 权限（如 Google Cloud、AWS、Vultr、DigitalOcean 等）。
    - Ubuntu 系统天生自带 Python 3，服务器上不用装任何运行环境。
 2. **你的个人电脑**：Windows 10/11、macOS 或 Linux，已安装 **Git** 和 **Python 3.9 及以上版本**。
    - 检查 Python：打开 PowerShell / 终端，输入 `python --version`（macOS/Linux 用 `python3 --version`），看到 `Python 3.x.x` 即可。
@@ -31,9 +31,9 @@
 
 ---
 
-## 第一部分：在 Ubuntu 服务器上部署（全程约 2 分钟）
+## 第一部分：在 Ubuntu 虚拟机上部署（全程约 2 分钟）
 
-假设你手里刚刚拿到一台全新的 Ubuntu 服务器，照着下面 4 步依次操作就行：
+假设你手里刚刚拿到一台全新的 Ubuntu 虚拟机，照着下面 4 步依次操作就行：
 
 ### 第 1 步：去云厂商后台放行 `443` 端口（最关键！）
 
@@ -42,21 +42,22 @@
 - **Google Cloud (GCP)**：左侧菜单 → `VPC 网络` → `防火墙` → `创建防火墙规则` → 流量方向选 `入站`，目标选 `网络中的所有实例`（或你的标签），来源 IPv4 范围填 `0.0.0.0/0`，协议和端口勾选 `TCP` 并填入 `443` → 点击 `创建`。
 - **AWS EC2**：`安全组 (Security Groups)` → `入站规则` → `添加规则` → 类型选 `HTTPS`（端口 `443`），源选 `Anywhere-IPv4 (0.0.0.0/0)` → 保存。
 - **Vultr / DigitalOcean / 阿里云 / 腾讯云等**：在防火墙或安全组里放行入站 `TCP 443`。
-- **如果服务器里开启了 Ubuntu 自带防火墙 UFW**：登录服务器后再补跑一句 `sudo ufw allow 443/tcp`。
+- **如果服务器里开启了 Ubuntu 自带防火墙 UFW**：打开 Ubuntu 终端后再补跑一句 `sudo ufw allow 443/tcp`。
 
 > **443 端口已经被 Nginx 等网站占用了？** 没关系，防火墙随便放行一个其他端口（比如 `8443`），在第 3 步命令末尾加上 `--port 8443` 即可。
 
-### 第 2 步：SSH 登录到你的 Ubuntu 服务器
+### 第 2 步：直接在网页打开 Ubuntu 虚拟机终端（无需配置本地 SSH！）
 
-打开电脑上的 PowerShell / 终端，用 SSH 连上你的服务器（把 `ubuntu` 和 `你的服务器IP` 换成你自己的）：
+你**不需要**折腾本地 SSH 密钥，也不需要配置远程开发工具，直接在云厂商网页后台点开虚拟机自带的黑色终端窗口即可：
 
-```bash
-ssh ubuntu@你的服务器IP
-```
+- **Google Cloud (GCP)**：进入 `Compute Engine` → `虚拟机实例` → 点击你那台 Ubuntu 机器右侧的 **`SSH`** 按钮，直接弹出浏览器终端窗口。
+- **AWS EC2**：选中你的实例 → 点击顶部 **`连接 (Connect)`** → 选择 **`EC2 Instance Connect`** → 点击 **`连接`**。
+- **Vultr / DigitalOcean / 其他云厂商**：在虚拟机管理页直接点击 **`Console`**（网页控制台）。
+- *（可选）* 如果你本来就配好了本地 SSH，当然也可以用自己电脑终端连上去操作。
 
-### 第 3 步：拉取仓库并一键启动服务端
+### 第 3 步：在 Ubuntu 虚拟机终端里直接输入启动
 
-登录进 Ubuntu 后，依次复制运行这 4 行命令：
+打开黑色终端窗口后，依次复制粘贴下面 4 行命令回车：
 
 ```bash
 git clone https://github.com/GallantTarry/kuaitun.git
@@ -83,7 +84,7 @@ vless://xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx@你的服务器IP:443?encryption=no
 ```
 
 > **保管好这条链接，不要公开泄露**，拿到它的人都能走你的服务器流量。  
-> 复制完就可以关闭 SSH 窗口了，服务已经在 Ubuntu 后台稳稳跑着了（以后忘了链接，随时上服务器敲 `sudo kt uri` 就能重新看）。
+> 复制完就可以直接关掉网页终端窗口了，服务已经在 Ubuntu 后台稳稳跑着了（以后忘了链接，随时再点开网页终端敲 `sudo kt uri` 就能重新看）。
 
 ---
 
@@ -161,7 +162,73 @@ kt
 - **Android**：v2rayNG、Nekobox、Hiddify
 - **电脑图形界面客户端**：v2rayN、Clash Verge Rev / Mihomo Party
 
-在服务器上敲 `sudo kt uri` 复制链接，直接从剪贴板导入即可使用。
+在 Ubuntu 虚拟机终端里敲 `sudo kt uri` 复制链接，直接从剪贴板导入即可使用。
+
+---
+
+## 已安装过旧版：如何升级覆盖？
+
+### Ubuntu 服务端升级
+
+如果你之前已经装过旧版 `kuaitun`，用下面 4 行直接强制同步 GitHub 最新版并重启（避免 `git pull` 报冲突，且不会丢失已生成的节点密钥）：
+
+```bash
+cd ~/kuaitun
+git fetch --all && git reset --hard origin/main
+bash install.sh
+sudo kt serve --daemon
+```
+
+### 本地电脑升级
+
+进入本地 `kuaitun` 文件夹后覆盖更新：
+
+```bash
+cd kuaitun
+git fetch --all && git reset --hard origin/main
+pip install --upgrade .
+```
+
+---
+
+## 如何彻底卸载？
+
+### 卸载 Ubuntu 服务端
+
+在 Ubuntu 虚拟机终端里依次运行下面几行，可彻底停止后台服务、移除全局命令并清理全部配置和文件：
+
+```bash
+# 1. 停止并删除 systemd 后台开机自启服务
+sudo systemctl disable --now kuaitun
+sudo rm -f /etc/systemd/system/kuaitun.service
+sudo systemctl daemon-reload
+
+# 2. 删除全局命令
+sudo rm -f /usr/local/bin/kuaitun /usr/local/bin/kt
+
+# 3. 删除保存的密钥、配置和项目文件夹
+sudo rm -rf /root/.kuaitun
+rm -rf ~/.kuaitun ~/kuaitun
+```
+
+### 卸载本地电脑客户端
+
+1. 如果 `kt` 正在运行，先按 **`Ctrl + C`** 正常退出（确保电脑系统代理已自动还原）。
+2. 卸载命令行工具：
+   ```bash
+   pip uninstall -y kuaitun
+   ```
+3. 删除本地保存的节点配置文件夹和项目目录：
+   - **Windows（PowerShell）**：
+     ```powershell
+     Remove-Item -Recurse -Force "$HOME\.kuaitun"
+     ```
+     *（然后手动把你克隆下来的 `kuaitun` 文件夹删掉即可。）*
+   - **macOS / Linux**：
+     ```bash
+     rm -rf ~/.kuaitun
+     ```
+     *（然后删掉你克隆下来的 `kuaitun` 文件夹即可。）*
 
 ---
 
@@ -179,7 +246,7 @@ kt
 | `kt --xray-path 路径/xray.exe` | 手动指定其他版本的本地 `Xray-core` 文件 |
 | `kt status` | 查看版本号、内置内核路径、分流库状态与已存节点 |
 
-### Ubuntu 服务器（服务端）
+### Ubuntu 虚拟机（服务端）
 
 > 如果部署时用了 `sudo`，管理服务端时也请加上 `sudo`，这样读写的是同一份 `/root/.kuaitun` 配置。
 
@@ -207,14 +274,17 @@ kt
 - **手动（macOS）**：打开 `系统设置` → `网络` → `Wi-Fi` → `详细信息` → `代理`，关掉 `网页代理 (HTTP)` 和 `安全网页代理 (HTTPS)`。
 
 **3. 终端显示 `Connected` 了，但是网页一直转圈打不开？**
-九成是因为**云服务器防火墙没放行 `443` 端口**（或你自定义的端口）。请回头核对**第一部分第 1 步**，并在 Ubuntu 服务器上敲 `sudo kt status` 确认 `kuaitun.service` 显示为 `(active)`。
+九成是因为**云服务器防火墙没放行 `443` 端口**（或你自定义的端口）。请回头核对**第一部分第 1 步**，并在 Ubuntu 终端里敲 `sudo kt status` 确认 `kuaitun.service` 显示为 `(active)`。
 
 **4. 浏览器能上网了，但终端里的 `git`、`curl`、`npm` 还是走不了代理？**
 系统代理主要接管浏览器和大部分桌面软件，命令行工具需要设置终端代理环境变量：
 - **Windows PowerShell**：`$env:HTTP_PROXY="http://127.0.0.1:10809"; $env:HTTPS_PROXY="http://127.0.0.1:10809"`
 - **macOS / Linux**：`export http_proxy=http://127.0.0.1:10809 https_proxy=http://127.0.0.1:10809`
 
-**5. 在 Ubuntu 上运行脚本提示 `Permission denied`（权限不足）？**
+**5. 在 Ubuntu 上 `git clone` 提示 `destination path 'kuaitun' already exists`？**
+说明服务器里之前已经下过旧版了。直接照着上面的**「已安装过旧版：如何升级覆盖」**执行即可，或者按**「如何彻底卸载」**清空重装。
+
+**6. 在 Ubuntu 上运行脚本提示 `Permission denied`（权限不足）？**
 安装时使用 `bash install.sh` 即可（无需提前 `chmod`）；内置的 `xray` 二进制文件会在启动时由程序自动补全可执行权限。
 
 ---
