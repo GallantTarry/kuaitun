@@ -64,6 +64,17 @@ ASSET_MAP = {
     ("Darwin", "arm64"): "Xray-macos-arm64-v8a.zip",
     ("Darwin", "x86_64"): "Xray-macos-64.zip",
 }
+CORE_DIR_MAP = {
+    ("Linux", "x86_64"): "linux-amd64",
+    ("Linux", "amd64"): "linux-amd64",
+    ("Linux", "aarch64"): "linux-arm64",
+    ("Linux", "arm64"): "linux-arm64",
+    ("Windows", "amd64"): "windows-amd64",
+    ("Windows", "x86_64"): "windows-amd64",
+    ("Windows", "arm64"): "windows-arm64",
+    ("Darwin", "arm64"): "macos-arm64",
+    ("Darwin", "x86_64"): "macos-amd64",
+}
 
 SUBCOMMANDS = {"serve", "connect", "uri", "status", "stop"}
 
@@ -83,45 +94,79 @@ def run_cmd(
     return subprocess.run(cmd, text=True, capture_output=capture, check=check, env=env)
 
 
+def ensure_executable(bin_path: Path) -> Path:
+    """Ensure the binary has execute permission on Linux/macOS."""
+    if platform.system() != "Windows" and not os.access(bin_path, os.X_OK):
+        try:
+            bin_path.chmod(bin_path.stat().st_mode | stat.S_IEXEC)
+        except PermissionError:
+            pass
+    return bin_path
+
+
+def resolve_asset_dir(xray_bin: Path) -> Path:
+    """Locate geoip.dat and geosite.dat: env override -> alongside binary -> bundled core/geo."""
+    env_dir = os.environ.get("XRAY_LOCATION_ASSET")
+    if env_dir:
+        return Path(env_dir).expanduser().resolve()
+    if (xray_bin.parent / "geoip.dat").exists() and (xray_bin.parent / "geosite.dat").exists():
+        return xray_bin.parent
+    bundled_geo = SCRIPT_DIR / "core" / "geo"
+    if (bundled_geo / "geoip.dat").exists() and (bundled_geo / "geosite.dat").exists():
+        return bundled_geo
+    return xray_bin.parent
+
+
 def xray_env(xray_bin: Path) -> dict[str, str]:
-    """Ensure Xray-core loads geoip.dat and geosite.dat from its own directory."""
+    """Ensure Xray-core loads geoip.dat and geosite.dat from the resolved asset directory."""
     env = os.environ.copy()
-    env.setdefault("XRAY_LOCATION_ASSET", str(xray_bin.parent))
+    env["XRAY_LOCATION_ASSET"] = str(resolve_asset_dir(xray_bin))
     return env
 
 
 def has_geo_assets(xray_bin: Path) -> bool:
-    asset_dir = Path(os.environ.get("XRAY_LOCATION_ASSET", str(xray_bin.parent)))
+    asset_dir = resolve_asset_dir(xray_bin)
     return (asset_dir / "geoip.dat").exists() and (asset_dir / "geosite.dat").exists()
 
 
 def find_local_xray(custom_path: str | None = None) -> Path | None:
-    """Locate an existing local Xray-core binary in priority order."""
+    """Locate a local Xray-core binary: --xray-path -> bundled core/ -> .bin/ -> ~/.kuaitun/bin/ -> PATH."""
     if custom_path:
         p = Path(custom_path).expanduser().resolve()
         if not p.exists():
             sys.exit(f"[kuaitun] Specified Xray binary not found: {p}")
-        return p
+        return ensure_executable(p)
 
-    exe_name = "xray.exe" if platform.system() == "Windows" else "xray"
-    candidates = [
-        SCRIPT_DIR / ".bin" / exe_name,
-        BIN_DIR / exe_name,
-        DATA_DIR / ".bin" / exe_name,
-    ]
+    system = platform.system()
+    machine = platform.machine().lower()
+    exe_name = "xray.exe" if system == "Windows" else "xray"
+
+    candidates: list[Path] = []
+    core_sub = CORE_DIR_MAP.get((system, machine))
+    if core_sub:
+        candidates.append(SCRIPT_DIR / "core" / core_sub / exe_name)
+
+    candidates.extend(
+        [
+            SCRIPT_DIR / ".bin" / exe_name,
+            BIN_DIR / exe_name,
+            DATA_DIR / ".bin" / exe_name,
+        ]
+    )
+
     for path in candidates:
         if path.exists():
-            return path
+            return ensure_executable(path)
 
     in_path = shutil.which("xray")
     if in_path:
-        return Path(in_path).resolve()
+        return ensure_executable(Path(in_path).resolve())
 
     return None
 
 
 def ensure_xray(custom_path: str | None = None) -> Path:
-    """Use a local Xray-core binary if available; otherwise download the latest release."""
+    """Use a bundled/local Xray-core binary if available; otherwise download the latest release."""
     found = find_local_xray(custom_path)
     if found:
         return found
@@ -152,9 +197,7 @@ def ensure_xray(custom_path: str | None = None) -> Path:
         zf.extractall(BIN_DIR)
     zip_path.unlink(missing_ok=True)
 
-    if system != "Windows":
-        xray_bin.chmod(xray_bin.stat().st_mode | stat.S_IEXEC)
-
+    ensure_executable(xray_bin)
     print(f"[kuaitun] Xray-core ready: {xray_bin}")
     return xray_bin
 
@@ -275,7 +318,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-Environment=XRAY_LOCATION_ASSET={xray_bin.parent}
+Environment=XRAY_LOCATION_ASSET={resolve_asset_dir(xray_bin)}
 ExecStart={xray_bin} run -c {cfg_path}
 Restart=always
 RestartSec=3
@@ -607,10 +650,7 @@ def cmd_connect(args: argparse.Namespace) -> None:
 
     smart_routing = not args.global_mode
     if smart_routing and not has_geo_assets(xray_bin):
-        print(
-            f"[kuaitun] geoip.dat / geosite.dat not found in {xray_bin.parent}; "
-            "falling back to Global Proxy mode."
-        )
+        print("[kuaitun] geoip.dat / geosite.dat not found; falling back to Global Proxy mode.")
         smart_routing = False
 
     client_cfg = build_client_config(prof, args.socks_port, args.http_port, smart_routing)
