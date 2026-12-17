@@ -154,15 +154,165 @@ kt
 
 ---
 
-## 第三部分：手机端共用同一台服务器（可选）
+## 第三部分：导入手机端（Shadowrocket）与桌面 GUI 客户端（Clash Verge Rev 等）
 
-因为底层是业内标准的 `VLESS + Vision + REALITY` 协议，服务器生成的那条 `vless://...` 链接可以直接导入各种手机或桌面软件：
+因为 `kuaitun` 底层使用标准的 `VLESS + XTLS-Vision + REALITY` 协议，同一台服务器生成的 `vless://...` 链接（可在服务端敲 `sudo kt uri` 重新查看）可以直接在手机和主流桌面图形界面客户端里共用：
 
 - **iOS**：Shadowrocket（小火箭）、Stash、Streisand、FoXray
 - **Android**：v2rayNG、Nekobox、Hiddify
-- **电脑图形界面客户端**：v2rayN、Clash Verge Rev / Mihomo Party
+- **桌面 GUI**：v2rayN（最省事，复制链接后按 `Ctrl + V` 即可一键导入）、Clash Verge Rev / Mihomo Party / FlClash
 
-在 Ubuntu 虚拟机终端里敲 `sudo kt uri` 复制链接，直接从剪贴板导入即可使用。
+> **注意**：不要在电脑上**同时开启**命令行 `kt` 和 Clash Verge / v2rayN 的系统代理，两者会互相抢占系统代理设置。
+
+---
+
+### 1. 导入 iOS Shadowrocket（小火箭）
+
+Shadowrocket 原生支持 `VLESS + Vision + REALITY`，导入最省心：
+
+1. **复制链接**：在服务器终端执行 `sudo kt uri`，复制整条 `vless://...` 链接并传到手机（用完建议及时清理聊天记录，勿公开分享）。
+2. **自动识别导入**：复制链接后打开 Shadowrocket，通常会直接弹出 **“是否添加剪贴板中的节点”**，点击确定即可；如果没弹窗，点右上角 **`+`**，从剪贴板导入或手动填写。
+3. **核对关键参数**（通常会自动解析完整；若连不上，点节点右侧 **`ⓘ`** 确认）：
+   - **类型**：`VLESS`
+   - **地址 / 端口 / UUID**：与服务端输出一致（默认端口 `443`）
+   - **流控（Flow）**：`xtls-rprx-vision`
+   - **TLS / Reality**：已开启，且 `SNI`（默认 `www.microsoft.com`）、`公钥（Public Key）`、`Short ID` 和 `uTLS`（`chrome`）与链接完全一致
+4. **设置路由模式并测速**：
+   - 首页点击 **连通性测试** 确认节点出现毫秒数；
+   - **全局路由** 建议选 **配置（Config）**（国内直连、海外走代理）；排障测试时可临时切到 **代理（Proxy）** 确认整条链路是否通畅。
+
+---
+
+### 2. 导入 Clash Verge Rev / Mihomo Party（YAML 完整指南）
+
+> **内核前提（非常重要）**：**已停更的老版 Clash / Clash for Windows 无法解析 VLESS + REALITY 协议**，导入会直接报错。桌面端必须使用基于 **Mihomo（原 Clash Meta）内核** 的客户端（推荐 **Clash Verge Rev**、**Mihomo Party** 或 **FlClash**），并确保内核已更新至较新版本（建议 `Mihomo v1.19.33+`）。
+
+Clash 系客户端一般不能直接把单条 `vless://` 粘贴进远程订阅栏，需要写成一份本地 `.yaml` 配置文件导入。
+
+#### 第 1 步：把 `vless://` 参数对应填入 YAML
+
+从 `sudo kt uri` 输出的链接中找出以下 6 个值：
+
+| `vless://` 链接中的字段 | 对应 YAML 中的字段 | 说明 |
+| :--- | :--- | :--- |
+| `vless://<UUID>@...` | `uuid` | 你的专属 UUID |
+| `@<服务器IP>:<端口>` | `server` / `port` | 服务器公网 IP 与端口（默认 `443`） |
+| `sni=...` | `servername` | 伪装域名（默认 `www.microsoft.com`） |
+| `pbk=...` | `reality-opts.public-key` | REALITY 公钥 |
+| `sid=...` | `reality-opts.short-id` | REALITY Short ID |
+| `fp=...` | `client-fingerprint` | 指纹（默认 `chrome`） |
+
+新建一个 **UTF-8 编码** 的文件，命名为 `kuaitun.yaml`（Windows 下注意确认后缀是 `.yaml` 而不是 `.yaml.txt`），复制下面这份经过实战避坑验证的完整模板，并把尖括号 `<...>` 替换为你自己的真实参数：
+
+```yaml
+mixed-port: 7897
+allow-lan: false
+mode: rule
+log-level: info
+ipv6: false
+
+dns:
+  enable: true
+  respect-rules: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  direct-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver:
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
+  nameserver-policy:
+    "geosite:cn,private":
+      - 223.5.5.5
+      - 119.29.29.29
+    "+.youtube.com,+.youtu.be,+.ytimg.com,+.googlevideo.com,+.ggpht.com,+.google.com,+.gstatic.com,+.googleapis.com,+.gvt1.com,+.gvt2.com":
+      - https://1.1.1.1/dns-query
+      - https://8.8.8.8/dns-query
+
+proxies:
+  - name: "kuaitun"
+    type: vless
+    server: <YOUR_SERVER_IP>
+    port: 443
+    uuid: "<YOUR_UUID>"
+    network: tcp
+    udp: true
+    tls: true
+    flow: xtls-rprx-vision
+    servername: "[www.microsoft.com](https://www.microsoft.com)"
+    reality-opts:
+      public-key: "<YOUR_PUBLIC_KEY>"
+      short-id: "<YOUR_SHORT_ID>"
+      support-x25519mlkem768: true
+    client-fingerprint: chrome
+
+proxy-groups:
+  - name: "PROXY"
+    type: select
+    proxies:
+      - "kuaitun"
+      - DIRECT
+
+rules:
+  # 屏蔽 UDP 443 (QUIC)，强制浏览器回退到代理链路下更稳定的 TCP (HTTP/2)
+  - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
+  - GEOSITE,private,DIRECT
+  # 提前锁定 YouTube / Google 及其静态域名走代理，避免被 geosite:cn 中的 @cn 条目截胡
+  - DOMAIN-SUFFIX,youtube.com,PROXY
+  - DOMAIN-SUFFIX,youtu.be,PROXY
+  - DOMAIN-SUFFIX,ytimg.com,PROXY
+  - DOMAIN-SUFFIX,googlevideo.com,PROXY
+  - DOMAIN-SUFFIX,ggpht.com,PROXY
+  - DOMAIN-SUFFIX,google.com,PROXY
+  - DOMAIN-SUFFIX,gstatic.com,PROXY
+  - DOMAIN-SUFFIX,googleapis.com,PROXY
+  - DOMAIN-SUFFIX,gvt1.com,PROXY
+  - DOMAIN-SUFFIX,gvt2.com,PROXY
+  - GEOSITE,youtube,PROXY
+  - GEOSITE,google,PROXY
+  - GEOSITE,geolocation-!cn,PROXY
+  - GEOSITE,cn,DIRECT
+  - GEOIP,LAN,DIRECT,no-resolve
+  - GEOIP,CN,DIRECT,no-resolve
+  - MATCH,PROXY
+```
+
+#### 第 2 步：在 Clash Verge Rev 中导入并启用
+
+1. 打开 **Clash Verge Rev** → 点击左侧 **订阅** → 点击右上角 **新建**。
+2. 将 **类型** 从默认的 `Remote` 切换为 **`Local`**，名称填 `kuaitun`，选择刚刚保存的 `kuaitun.yaml` 并保存。
+3. 单击选中刚创建的 `kuaitun` 卡片使其激活。
+4. 切到左侧 **代理** → 确认右上角为 **规则（Rule）** → 展开 **`PROXY`** 分组，选中 **`kuaitun`**，点测速确认显示毫秒数（而非 Timeout）。
+5. 切到左侧 **首页 / 设置** → 打开 **系统代理** 开关即可正常分流上网。
+
+---
+
+### 3. 这份 YAML 配置最容易踩坑的 6 个注意点（必看！）
+
+1. **必须保留 `support-x25519mlkem768: true`（漏写会直接 Timeout）**：
+   从新版 `Xray-core`（`v26.9.8+`）开始，服务端 REALITY 默认要求握手包含后量子密钥份额（`X25519MLKEM768`），而 Mihomo 默认不会主动发送该字段。**如果不加这一行，就会出现“手机小火箭和 v2rayN 完美秒开，唯独 Clash 测速一直 Timeout / 日志报 `REALITY authentication failed`”**。同时请确保 Clash Verge Rev 的 Mihomo 内核已更新到较新版本。
+2. **规则顺序绝不能写反（Google / YouTube / 海外域名必须在 `GEOSITE,cn` 之前）**：
+   在部分 `geosite.dat` 规则库中，`gstatic.com`、`googleapis.com` 等 Google/YouTube 登录与静态资源域名带有 `@cn` 标记。如果把 `GEOSITE,cn,DIRECT` 排在前面，就会出现 **“切到全局模式秒开 YouTube，切回规则模式就一直转圈或无法登录”** 的现象。
+3. **DNS 防污染与 `no-resolve` 不能省**：
+   - `GEOIP,CN,DIRECT,no-resolve` 必须带 `no-resolve`，否则命中规则时会先在本地发起 DNS 查询，容易被污染或超时；
+   - 开启 `respect-rules: true` 时必须同时配置纯 IP 的 `proxy-server-nameserver`（如 `223.5.5.5`），避免 DNS 与代理规则互相等待造成死循环。
+4. **屏蔽 UDP 443（QUIC）显著改善电脑端 YouTube 体验**：
+   模板第一条规则 `AND,((NETWORK,UDP),(DST-PORT,443)),REJECT` 用于拦截浏览器的 HTTP/3（QUIC）连接，强制 Chrome / Edge 回退到在代理隧道下更稳定的 TCP（HTTP/2），能有效缓解电脑端看 YouTube 卡顿缓冲的问题；配合 `ipv6: false` 也可避免部分宽带 IPv6 绕路拖慢连接。
+5. **事后修改配置要在软件里点「编辑文件」，不要只改桌面原文件**：
+   用 `Local` 方式导入时，Clash Verge Rev 会把 `.yaml` 复制一份存进软件内部目录，后续改桌面原文件不会同步生效。正确改法是：**订阅 → 右键配置卡片 → 编辑文件 → 覆写保存**。另外，切勿只粘贴 `proxies:` 而漏掉 `proxy-groups:` 和 `rules:`，否则规则模式下页面不会出现 `PROXY` 分组，所有流量会默认直连。
+6. **系统校时、GeoData 缺失与密钥安全**：
+   - **系统时间**：REALITY 握手对时间误差敏感，若延迟一直超时，先在 Windows「设置 → 时间和语言 → 日期和时间」点一次 **立即同步**；
+   - **缺少 GeoData 报错**：若保存 YAML 时提示找不到 `geosite.dat` / `geoip.dat`，可先临时切 **全局** 模式，在 Clash Verge Rev 设置中点一次 **更新 GeoData**；
+   - **凭据保密**：切勿把填好真实 IP、UUID、`public-key`、`short-id` 的 `.yaml` 文件上传到公开 Git 仓库、博客或群聊中。
+
+> **桌面端懒人替代方案**：如果你不想折腾 YAML，Windows 上也可以直接用 **v2rayN**（底层同样是 `Xray-core`），复制 `vless://...` 链接后打开主界面按 **`Ctrl + V`** 即可直接导入使用。
 
 ---
 
@@ -286,6 +436,18 @@ rm -rf ~/.kuaitun ~/kuaitun
 
 **6. 在 Ubuntu 上运行脚本提示 `Permission denied`（权限不足）？**
 安装时使用 `bash install.sh` 即可（无需提前 `chmod`）；内置的 `xray` 二进制文件会在启动时由程序自动补全可执行权限。
+
+**7. 手机端 Shadowrocket 正常，但电脑 Clash Verge Rev 导入后一直显示 Timeout？**
+重点检查三项：
+- `reality-opts` 下是否加上了 **`support-x25519mlkem768: true`**（新版 Xray-core 服务端必需）；
+- Clash Verge Rev 的 **Mihomo 内核** 是否已更新至较新版本（不要使用已停更的老版 Clash for Windows）；
+- 电脑系统时钟是否准确（Windows 设置中点击一次 **立即同步时间**）。
+
+**8. Clash Verge Rev 切到「全局」能看 YouTube，但切回「规则」就不行？**
+重点检查三项：
+- 确认是通过左侧 **订阅 → 右键配置 → 编辑文件** 写入了包含 `proxy-groups` 和 `rules` 的完整模板，且在 **代理 → 规则** 页中出现了 `PROXY` 分组并选中了 `kuaitun`；
+- 确认 YouTube / Google 域名及 `GEOSITE,geolocation-!cn,PROXY` 排在 **`GEOSITE,cn,DIRECT` 之前**，且 `GEOIP,CN,DIRECT,no-resolve` 带了 `no-resolve`；
+- 如果保存时提示缺少地理数据库，先切全局模式在设置中点击 **更新 GeoData**。
 
 ---
 

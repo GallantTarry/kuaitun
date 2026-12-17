@@ -154,15 +154,165 @@ Available modes:
 
 ---
 
-## Part 3: Use the Same Server on Your Phone (Optional)
+## Part 3: Use on Mobile (Shadowrocket) & Desktop GUI Clients (Clash Verge Rev, etc.)
 
-Because `kuaitun` uses standard `VLESS + Vision + REALITY`, the exact same `vless://...` link works out of the box in popular mobile and GUI apps:
+Because `kuaitun` uses standard `VLESS + XTLS-Vision + REALITY`, the exact same `vless://...` URI (print it anytime via `sudo kt uri` on the server) works across popular mobile and desktop GUI clients:
 
 - **iOS**: Shadowrocket, Stash, Streisand, FoXray
 - **Android**: v2rayNG, Nekobox, Hiddify
-- **Desktop GUI**: v2rayN, Clash Verge Rev / Mihomo Party
+- **Desktop GUI**: v2rayN (simplest option—just copy the URI and press `Ctrl + V`), Clash Verge Rev / Mihomo Party / FlClash
 
-Just copy the URI (`sudo kt uri` on the server) and import from clipboard.
+> **Note**: Do **not** run CLI `kt` and Clash Verge / v2rayN system proxy at the same time on the same machine, or they will overwrite each other's OS proxy settings.
+
+---
+
+### 1. Import into iOS Shadowrocket
+
+Shadowrocket supports `VLESS + Vision + REALITY` out of the box:
+
+1. **Copy the URI**: Run `sudo kt uri` on your Ubuntu server, copy the full `vless://...` URI, and send it securely to your iPhone (delete chat logs afterward so it is not exposed).
+2. **One-tap import**: Open Shadowrocket with the URI in your clipboard. It usually prompts to add the node automatically; if not, tap **`+`** in the top-right corner and import from clipboard.
+3. **Verify key fields** (normally parsed automatically; tap **`ⓘ`** next to the node if it fails to connect):
+   - **Type**: `VLESS`
+   - **Address / Port / UUID**: matches your server output (default port `443`)
+   - **Flow**: `xtls-rprx-vision`
+   - **TLS / Reality**: enabled, with `SNI` (default `www.microsoft.com`), `Public Key`, `Short ID`, and `uTLS` (`chrome`) matching your URI
+4. **Routing mode & test**:
+   - Run **Connectivity Test** on the home screen to verify latency;
+   - Set **Global Routing** to **Config** for smart routing (direct for CN/LAN, proxied for others), or temporarily switch to **Proxy** to test end-to-end connectivity.
+
+---
+
+### 2. Import into Clash Verge Rev / Mihomo Party (Complete YAML Guide)
+
+> **Core requirement (important)**: **Legacy Clash / Clash for Windows (discontinued) cannot parse `VLESS + REALITY`** and will fail on import. You must use a client powered by the **Mihomo (formerly Clash Meta)** core—such as **Clash Verge Rev**, **Mihomo Party**, or **FlClash**—with an up-to-date Mihomo core (`v1.19.33+` recommended).
+
+Clash-based clients do not accept a raw `vless://` link in the remote subscription URL field; convert it into a local `.yaml` profile instead.
+
+#### Step 1: Map your `vless://` URI parameters into YAML
+
+Extract these 6 values from your `sudo kt uri` output:
+
+| Field in `vless://` URI | Field in YAML | Description |
+| :--- | :--- | :--- |
+| `vless://<UUID>@...` | `uuid` | Your server UUID |
+| `@<SERVER_IP>:<PORT>` | `server` / `port` | Server public IP and port (default `443`) |
+| `sni=...` | `servername` | REALITY camouflage domain (default `www.microsoft.com`) |
+| `pbk=...` | `reality-opts.public-key` | REALITY public key |
+| `sid=...` | `reality-opts.short-id` | REALITY short ID |
+| `fp=...` | `client-fingerprint` | TLS fingerprint (default `chrome`) |
+
+Create a **UTF-8** file named `kuaitun.yaml` (on Windows, ensure the extension is `.yaml` and not `.yaml.txt`), paste the battle-tested template below, and replace the `<...>` placeholders with your own values:
+
+```yaml
+mixed-port: 7897
+allow-lan: false
+mode: rule
+log-level: info
+ipv6: false
+
+dns:
+  enable: true
+  respect-rules: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  direct-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver:
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
+  nameserver-policy:
+    "geosite:cn,private":
+      - 223.5.5.5
+      - 119.29.29.29
+    "+.youtube.com,+.youtu.be,+.ytimg.com,+.googlevideo.com,+.ggpht.com,+.google.com,+.gstatic.com,+.googleapis.com,+.gvt1.com,+.gvt2.com":
+      - https://1.1.1.1/dns-query
+      - https://8.8.8.8/dns-query
+
+proxies:
+  - name: "kuaitun"
+    type: vless
+    server: <YOUR_SERVER_IP>
+    port: 443
+    uuid: "<YOUR_UUID>"
+    network: tcp
+    udp: true
+    tls: true
+    flow: xtls-rprx-vision
+    servername: "[www.microsoft.com](https://www.microsoft.com)"
+    reality-opts:
+      public-key: "<YOUR_PUBLIC_KEY>"
+      short-id: "<YOUR_SHORT_ID>"
+      support-x25519mlkem768: true
+    client-fingerprint: chrome
+
+proxy-groups:
+  - name: "PROXY"
+    type: select
+    proxies:
+      - "kuaitun"
+      - DIRECT
+
+rules:
+  # Reject UDP 443 (QUIC) so browsers fall back to TCP (HTTP/2), which is more stable over proxies
+  - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
+  - GEOSITE,private,DIRECT
+  # Lock YouTube / Google & static domains to PROXY before geosite:cn so @cn entries do not hijack them
+  - DOMAIN-SUFFIX,youtube.com,PROXY
+  - DOMAIN-SUFFIX,youtu.be,PROXY
+  - DOMAIN-SUFFIX,ytimg.com,PROXY
+  - DOMAIN-SUFFIX,googlevideo.com,PROXY
+  - DOMAIN-SUFFIX,ggpht.com,PROXY
+  - DOMAIN-SUFFIX,google.com,PROXY
+  - DOMAIN-SUFFIX,gstatic.com,PROXY
+  - DOMAIN-SUFFIX,googleapis.com,PROXY
+  - DOMAIN-SUFFIX,gvt1.com,PROXY
+  - DOMAIN-SUFFIX,gvt2.com,PROXY
+  - GEOSITE,youtube,PROXY
+  - GEOSITE,google,PROXY
+  - GEOSITE,geolocation-!cn,PROXY
+  - GEOSITE,cn,DIRECT
+  - GEOIP,LAN,DIRECT,no-resolve
+  - GEOIP,CN,DIRECT,no-resolve
+  - MATCH,PROXY
+```
+
+#### Step 2: Import and enable in Clash Verge Rev
+
+1. Open **Clash Verge Rev** → go to **Profiles** on the left → click **New**.
+2. Switch **Type** from `Remote` to **`Local`**, name it `kuaitun`, select your `kuaitun.yaml`, and save.
+3. Click the newly created `kuaitun` profile card to activate it.
+4. Go to **Proxies** → make sure **Rule** mode is selected at the top → expand **`PROXY`**, select **`kuaitun`**, and run a latency test to verify a numeric millisecond response.
+5. Go to **Home / Settings** → toggle **System Proxy** ON.
+
+---
+
+### 3. Six Critical YAML Gotchas to Watch Out For
+
+1. **Always include `support-x25519mlkem768: true` (prevents Timeout)**:
+   Starting with newer `Xray-core` releases (`v26.9.8+`), REALITY servers expect the post-quantum `X25519MLKEM768` key share during handshake, while Mihomo does not enable it by default. **Omitting this line causes mobile Shadowrocket and v2rayN to work fine while Clash consistently times out or logs `REALITY authentication failed`.** Also keep your Mihomo core up to date.
+2. **Rule order matters (Google / YouTube / non-CN must precede `GEOSITE,cn`)**:
+   In some `geosite.dat` builds, Google/YouTube login and asset domains such as `gstatic.com` and `googleapis.com` carry an `@cn` tag. Placing `GEOSITE,cn,DIRECT` before them causes the classic symptom: **YouTube works in Global mode, but fails to load or sign in under Rule mode**.
+3. **DNS anti-pollution & `no-resolve`**:
+   - Keep `no-resolve` on `GEOIP,CN,DIRECT,no-resolve` so foreign domains do not trigger local DNS lookups before matching proxy rules;
+   - When `respect-rules: true` is enabled, `proxy-server-nameserver` must be configured with direct IP DNS servers (e.g., `223.5.5.5`) to avoid circular DNS resolution loops.
+4. **Blocking UDP 443 (QUIC) improves desktop YouTube playback**:
+   The first rule (`AND,((NETWORK,UDP),(DST-PORT,443)),REJECT`) disables HTTP/3 (QUIC) over UDP and forces Chrome/Edge onto TCP (HTTP/2), preventing buffering stalls on desktop YouTube. Setting `ipv6: false` also avoids slow IPv6 routing on certain ISPs.
+5. **Edit inside Clash Verge Rev, not the original desktop file**:
+   When importing a `Local` profile, Clash Verge Rev copies the file into its internal directory—later edits to the original file on disk will not take effect. Always right-click the profile card under **Profiles** → **Edit File** → save. Also never omit `proxy-groups:` or `rules:`, or Rule mode will show no `PROXY` group and send all traffic `DIRECT`.
+6. **Clock sync, GeoData, and credential security**:
+   - **System clock**: REALITY handshakes are sensitive to clock drift. On Windows, run **Sync now** under `Settings → Time & language → Date & time`;
+   - **Missing GeoData error**: If saving the YAML complains about missing `geosite.dat` / `geoip.dat`, temporarily switch to **Global** mode and click **Update GeoData** in Settings;
+   - **Keep secrets private**: Never commit a `.yaml` file containing your real IP, UUID, `public-key`, or `short-id` to a public Git repository or chat group.
+
+> **Zero-YAML desktop alternative**: If you prefer a desktop GUI without editing YAML, **v2rayN** uses `Xray-core` natively—just copy your `vless://...` URI and press **`Ctrl + V`** in v2rayN.
 
 ---
 
@@ -228,7 +378,7 @@ rm -rf ~/.kuaitun ~/kuaitun
      ```bash
      rm -rf ~/.kuaitun
      ```
-     *(Then delete your cloned `kuaitun` folder.)*
+     *(Then delete your cloned `kuaitun` folder manually.)*
 
 ---
 
@@ -286,6 +436,18 @@ You already downloaded an older copy before. Follow the **Upgrading** section ab
 
 **6. `Permission denied` when running `install.sh` or `xray` on Ubuntu.**
 Run `bash install.sh` instead of `./install.sh`. `kuaitun` automatically adds execute permission (`chmod +x`) to the bundled `xray` binary on startup.
+
+**7. Mobile Shadowrocket works, but Clash Verge Rev keeps showing Timeout.**
+Check these three items:
+- Make sure **`support-x25519mlkem768: true`** is present under `reality-opts` (required by newer `Xray-core` servers);
+- Ensure Clash Verge Rev is running an up-to-date **Mihomo** core (do not use legacy Clash for Windows);
+- Sync your OS clock (Windows `Settings → Time & language → Sync now`).
+
+**8. Clash Verge Rev works in Global mode, but YouTube fails in Rule mode.**
+Check these three items:
+- Edit the active profile inside Clash Verge Rev (**Profiles → right-click → Edit File**) with the full YAML containing `proxy-groups` and `rules`, then verify the **`PROXY`** group appears under **Proxies → Rule** with `kuaitun` selected;
+- Keep YouTube/Google domains and `GEOSITE,geolocation-!cn,PROXY` **before** `GEOSITE,cn,DIRECT`, and keep `no-resolve` on `GEOIP,CN,DIRECT,no-resolve`;
+- If saving complains about missing GeoData, switch to Global mode temporarily and click **Update GeoData** in Settings.
 
 ---
 
