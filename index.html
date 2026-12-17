@@ -1,0 +1,2019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="kuaitun — Minimalist, zero-dependency VLESS + XTLS-Vision + REALITY tunnel CLI powered by bundled Xray-core binaries, with a 100% local Clash Verge Rev YAML converter." />
+    <title>kuaitun v1.0.0 — Minimalist VLESS + Vision + REALITY Tunnel CLI</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='50%25' stop-color='%2306b6d4'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='%230b0f17' stroke='url(%23g)' stroke-width='4'/%3E%3Cpath d='M16 48V30a16 16 0 0 1 32 0v18' fill='none' stroke='url(%23g)' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M24 48V32a8 8 0 0 1 16 0v16' fill='none' stroke='%2338bdf8' stroke-width='3.5' stroke-linecap='round' opacity='0.85'/%3E%3Ccircle cx='32' cy='33' r='4' fill='%2310b981'/%3E%3C/svg%3E" />
+    <style>
+        :root {
+            --bg: #080a0f;
+            --surface: rgba(20, 23, 30, 0.8);
+            --surface-strong: rgba(14, 17, 23, 0.96);
+            --stage: rgba(9, 12, 17, 0.72);
+            --border: rgba(16, 185, 129, 0.36);
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --text: #f4f5f7;
+            --muted: #9ca3af;
+            --faint: #6b7280;
+            --accent: #10b981;
+            --accent-2: #38bdf8;
+            --warn: #f59e0b;
+            --danger: #f43f5e;
+            --grad: linear-gradient(135deg, #10b981, #06b6d4, #3b82f6);
+            --glow: rgba(16, 185, 129, 0.2);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            min-height: 100vh;
+            background-color: var(--bg);
+            background-image:
+                radial-gradient(ellipse 65% 45% at 15% 0%, rgba(16, 185, 129, 0.16), transparent 70%),
+                radial-gradient(ellipse 60% 45% at 88% 8%, rgba(59, 130, 246, 0.14), transparent 70%),
+                radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 26px 26px;
+            background-attachment: fixed;
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+            line-height: 1.65;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        code {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+            font-size: 0.88em;
+            padding: 1px 6px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.07);
+            color: #d1fae5;
+        }
+
+        /* Navbar */
+        .navbar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            backdrop-filter: blur(20px) saturate(160%);
+            -webkit-backdrop-filter: blur(20px) saturate(160%);
+            background: var(--surface);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .nav-inner {
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            color: var(--text);
+            text-decoration: none;
+            font-weight: 800;
+            font-size: 17px;
+        }
+
+        .brand-icon {
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+            filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.45));
+        }
+
+        .badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            color: var(--accent);
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .nav-link {
+            padding: 6px 11px;
+            border-radius: 8px;
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .nav-link:hover {
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .lang-switch {
+            display: inline-flex;
+            padding: 3px;
+            border-radius: 999px;
+            background: var(--stage);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .lang-btn {
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .lang-btn.active {
+            background: var(--grad);
+            color: #fff;
+        }
+
+        .pill-link {
+            padding: 6px 13px;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text);
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .pill-link:hover {
+            border-color: var(--border);
+            box-shadow: 0 0 16px var(--glow);
+        }
+
+        /* Layout */
+        main {
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 56px 24px 88px;
+        }
+
+        section {
+            margin-bottom: 56px;
+            scroll-margin-top: 76px;
+        }
+
+        /* Hero */
+        .hero {
+            text-align: center;
+            max-width: 800px;
+            margin: 0 auto 56px;
+        }
+
+        .hero-eyebrow {
+            display: inline-block;
+            padding: 5px 14px;
+            border-radius: 999px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 18px;
+        }
+
+        .hero h1 {
+            font-size: clamp(2rem, 4.6vw, 3.1rem);
+            font-weight: 800;
+            line-height: 1.18;
+            letter-spacing: -0.025em;
+            margin-bottom: 16px;
+        }
+
+        .grad-text {
+            background: var(--grad);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .hero-desc {
+            color: var(--muted);
+            font-size: 16px;
+            margin-bottom: 28px;
+            line-height: 1.75;
+        }
+
+        .hero-actions {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .cmd-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px 10px 18px;
+            border-radius: 12px;
+            background: var(--surface);
+            border: 1px solid var(--border-subtle);
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+            font-size: 13px;
+            color: var(--text);
+            max-width: 100%;
+        }
+
+        .cmd-pill-text {
+            overflow-x: auto;
+            white-space: nowrap;
+            scrollbar-width: none;
+        }
+
+        .cmd-pill-text::-webkit-scrollbar {
+            display: none;
+        }
+
+        .cmd-pill button {
+            padding: 4px 10px;
+            border-radius: 7px;
+            border: 1px solid var(--border-subtle);
+            background: var(--stage);
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s ease;
+        }
+
+        .cmd-pill button:hover {
+            border-color: var(--border);
+        }
+
+        /* Section Header */
+        .sec-head {
+            margin-bottom: 20px;
+        }
+
+        .sec-kicker {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 6px;
+        }
+
+        .sec-title {
+            font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+            font-weight: 800;
+            letter-spacing: -0.015em;
+            margin-bottom: 6px;
+        }
+
+        .sec-sub {
+            color: var(--muted);
+            font-size: 14.5px;
+        }
+
+        /* Section 1: Pain Points vs Solution */
+        .why-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+
+        .why-card {
+            padding: 22px;
+            border-radius: 18px;
+            background: var(--surface);
+            border: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .why-title {
+            font-size: 16px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .vs-row {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 13.5px;
+        }
+
+        .vs-bad {
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(244, 63, 94, 0.08);
+            border: 1px solid rgba(244, 63, 94, 0.18);
+            color: #fda4af;
+        }
+
+        .vs-good {
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(16, 185, 129, 0.09);
+            border: 1px solid rgba(16, 185, 129, 0.24);
+            color: #a7f3d0;
+        }
+
+        /* Section 2: Interactive Workflow Tabs */
+        .scenario-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .sc-tab {
+            text-align: left;
+            padding: 15px 16px;
+            border-radius: 16px;
+            background: var(--surface);
+            border: 1px solid var(--border-subtle);
+            color: var(--muted);
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.22s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .sc-tab:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            color: var(--text);
+        }
+
+        .sc-tab.active {
+            background: var(--surface-strong);
+            border-color: var(--border);
+            color: var(--text);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3), 0 0 20px var(--glow);
+        }
+
+        .sc-tab-icon {
+            font-size: 20px;
+            margin-bottom: 2px;
+        }
+
+        .sc-tab-title {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: inherit;
+        }
+
+        .sc-tab-sub {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .scenario-stage {
+            padding: 26px;
+            border-radius: 22px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        .sc-story {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .sc-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            width: fit-content;
+            padding: 4px 10px;
+            border-radius: 8px;
+            background: rgba(16, 185, 129, 0.14);
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .sc-heading {
+            font-size: 20px;
+            font-weight: 800;
+            line-height: 1.3;
+        }
+
+        .sc-explain {
+            font-size: 14px;
+            color: var(--muted);
+            line-height: 1.7;
+        }
+
+        .sc-explain strong {
+            color: var(--text);
+        }
+
+        .demo-box {
+            padding: 18px;
+            border-radius: 14px;
+            background: var(--stage);
+            border: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .demo-box-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--accent-2);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .demo-status {
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-subtle);
+            font-size: 13px;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+
+        .demo-status.ok {
+            border-color: rgba(16, 185, 129, 0.35);
+            background: rgba(16, 185, 129, 0.08);
+            color: #d1fae5;
+        }
+
+        .demo-status.warn {
+            border-color: rgba(245, 158, 11, 0.38);
+            background: rgba(245, 158, 11, 0.09);
+            color: #fde68a;
+        }
+
+        .demo-status.err {
+            border-color: rgba(244, 63, 94, 0.4);
+            background: rgba(244, 63, 94, 0.09);
+            color: #fda4af;
+        }
+
+        .mode-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .mode-pill {
+            padding: 7px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--muted);
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .mode-pill:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            color: var(--text);
+        }
+
+        .mode-pill.active {
+            border-color: var(--border);
+            background: rgba(16, 185, 129, 0.14);
+            color: var(--accent);
+        }
+
+        .gotcha-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .gotcha-item {
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-subtle);
+            font-size: 12.8px;
+            color: var(--muted);
+            line-height: 1.55;
+        }
+
+        .gotcha-item strong {
+            color: var(--text);
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        /* Code Panel */
+        .code-panel {
+            border-radius: 16px;
+            background: var(--stage);
+            border: 1px solid var(--border-subtle);
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        .code-panel-head {
+            padding: 11px 14px;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 12.5px;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .code-panel pre {
+            padding: 16px;
+            overflow-x: auto;
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+            font-size: 12.5px;
+            line-height: 1.65;
+            color: #e2e8f0;
+            white-space: pre;
+        }
+
+        .yaml-pre {
+            max-height: 452px;
+            overflow-y: auto;
+        }
+
+        /* Stats & Converter */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .stat {
+            padding: 15px 16px;
+            border-radius: 14px;
+            background: var(--surface);
+            border: 1px solid var(--border-subtle);
+            min-width: 0;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 15px;
+            font-weight: 700;
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
+
+        .stat-note {
+            font-size: 11.5px;
+            color: var(--faint);
+            margin-top: 2px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 0.95fr 1.25fr;
+            gap: 18px;
+            align-items: start;
+        }
+
+        .card {
+            padding: 22px;
+            border-radius: 18px;
+            background: var(--surface);
+            border: 1px solid var(--border-subtle);
+            min-width: 0;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .field {
+            margin-bottom: 12px;
+        }
+
+        .field label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 5px;
+        }
+
+        .input, .select, .textarea {
+            width: 100%;
+            background: var(--stage);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 9px 12px;
+            color: var(--text);
+            font-size: 13px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        .input::placeholder, .textarea::placeholder {
+            color: var(--faint);
+        }
+
+        .textarea {
+            min-height: 94px;
+            resize: vertical;
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.55;
+        }
+
+        .input:focus, .select:focus, .textarea:focus {
+            border-color: var(--border);
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .check-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 12px 0;
+        }
+
+        .check-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 8px 11px;
+            border-radius: 10px;
+            background: var(--stage);
+            border: 1px solid var(--border-subtle);
+            font-size: 12.8px;
+            color: var(--text);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .check-row input[type="checkbox"] {
+            accent-color: var(--accent);
+            width: 15px;
+            height: 15px;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+
+        .btn-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .btn {
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: var(--stage);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover {
+            border-color: var(--border);
+            color: var(--accent);
+        }
+
+        .btn-primary {
+            background: var(--grad);
+            border-color: transparent;
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            color: #fff;
+            box-shadow: 0 6px 20px var(--glow);
+            transform: translateY(-1px);
+        }
+
+        .btn-danger:hover {
+            border-color: rgba(244, 63, 94, 0.5);
+            color: var(--danger);
+        }
+
+        .chip {
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: rgba(16, 185, 129, 0.14);
+            color: var(--accent);
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+            font-size: 11px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        /* Section 4: Command Reference */
+        .install-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        footer {
+            text-align: center;
+            padding-top: 24px;
+            border-top: 1px solid var(--border-subtle);
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        footer a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 26px;
+            left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            padding: 10px 18px;
+            border-radius: 999px;
+            background: var(--surface-strong);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s ease;
+            z-index: 100;
+            max-width: 92vw;
+            text-align: center;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        @media (max-width: 920px) {
+            .why-grid,
+            .scenario-stage,
+            .grid,
+            .install-grid {
+                grid-template-columns: 1fr;
+            }
+            .scenario-tabs,
+            .stats-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .nav-link {
+                display: none;
+            }
+        }
+
+        @media (max-width: 540px) {
+            main { padding: 36px 14px 72px; }
+            .scenario-tabs,
+            .row { grid-template-columns: 1fr; }
+            .scenario-stage { padding: 18px 14px; }
+            .nav-inner { padding: 12px 14px; }
+            .stat-value { font-size: 13.5px; }
+            .cmd-pill { padding: 9px 10px 9px 14px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <div class="nav-inner">
+        <a class="brand" href="#">
+            <svg class="brand-icon" viewBox="0 0 64 64" aria-hidden="true">
+                <defs>
+                    <linearGradient id="ktLogoGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#10b981" />
+                        <stop offset="50%" stop-color="#06b6d4" />
+                        <stop offset="100%" stop-color="#3b82f6" />
+                    </linearGradient>
+                </defs>
+                <rect x="4" y="4" width="56" height="56" rx="14" fill="#0b0f17" stroke="url(#ktLogoGrad)" stroke-width="4" />
+                <path d="M16 48V30a16 16 0 0 1 32 0v18" fill="none" stroke="url(#ktLogoGrad)" stroke-width="5" stroke-linecap="round" />
+                <path d="M24 48V32a8 8 0 0 1 16 0v16" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" opacity="0.85" />
+                <circle cx="32" cy="33" r="4" fill="#10b981" />
+            </svg>
+            <span>kuaitun</span>
+            <span class="badge">v1.0.0</span>
+        </a>
+        <div class="nav-right">
+            <a class="nav-link" href="#why" data-i18n="navWhy">Why kuaitun</a>
+            <a class="nav-link" href="#workflow" data-i18n="navWorkflow">4-Part Guide</a>
+            <a class="nav-link" href="#converter" data-i18n="navConverter">Clash Converter</a>
+            <a class="nav-link" href="#commands" data-i18n="navCommands">CLI Reference</a>
+            <div class="lang-switch">
+                <button class="lang-btn active" data-lang="en" type="button">EN</button>
+                <button class="lang-btn" data-lang="zh" type="button">中文</button>
+            </div>
+            <a class="pill-link" href="https://github.com/GallantTarry/kuaitun" target="_blank" rel="noopener">GitHub</a>
+        </div>
+    </div>
+</nav>
+
+<main>
+    <!-- Hero -->
+    <header class="hero">
+        <div class="hero-eyebrow" data-i18n="eyebrow">NET / KUAITUN · ZERO DEPENDENCIES · VLESS + VISION + REALITY</div>
+        <h1>
+            <span data-i18n="heroTitlePre">Deploy your private tunnel, </span>
+            <span class="grad-text" data-i18n="heroTitleGrad">connect with two letters (kt)</span>
+        </h1>
+        <p class="hero-desc" data-i18n="heroDesc">
+            A minimalist, zero-dependency Python CLI wrapping bundled multi-platform Xray-core binaries and shared GeoIP/GeoSite routing databases.
+            No domain name, no SSL certificate, no hand-written JSON—deploy on Ubuntu with one command and share the same link across desktop CLI, Shadowrocket, and Clash Verge Rev.
+        </p>
+        <div class="hero-actions">
+            <div class="cmd-pill">
+                <span class="cmd-pill-text">git clone https://github.com/GallantTarry/kuaitun.git</span>
+                <button type="button" id="copyCloneHero" data-i18n="copy">Copy</button>
+            </div>
+            <a href="#converter" class="btn btn-primary" data-i18n="heroCta">⚡ VLESS → Clash YAML Converter</a>
+        </div>
+    </header>
+
+    <!-- Section 1: Why kuaitun? -->
+    <section id="why">
+        <div class="sec-head">
+            <div class="sec-kicker" data-i18n="whyKicker">WHY KUAITUN</div>
+            <h2 class="sec-title" data-i18n="whyTitle">Why build a minimalist tunnel CLI around Xray-core?</h2>
+            <p class="sec-sub" data-i18n="whySub">Setting up a self-hosted tunnel usually turns into a weekend of YAML, certificates, and broken system proxies. kuaitun strips away all four headaches:</p>
+        </div>
+
+        <div class="why-grid">
+            <div class="why-card">
+                <div class="why-title" data-i18n="why1Title">🛠️ Problem 1: Domains, TLS certs &amp; manual JSON configs</div>
+                <div class="vs-row">
+                    <div class="vs-bad" data-i18n="why1Bad">❌ Traditional setups: Buy a domain, configure DNS + Nginx + Let's Encrypt renewals, and debug hundreds of lines of JSON.</div>
+                    <div class="vs-good" data-i18n="why1Good">✅ kuaitun: Run sudo kt serve --daemon to auto-generate UUID/X25519/shortId, enable TCP BBR, register systemd, and print a standard vless:// URI.</div>
+                </div>
+            </div>
+
+            <div class="why-card">
+                <div class="why-title" data-i18n="why2Title">📦 Problem 2: Failed binary downloads &amp; dependency bloat</div>
+                <div class="vs-row">
+                    <div class="vs-bad" data-i18n="why2Bad">❌ Heavy installers: Require Node/Go/Docker runtimes or fail halfway when GitHub downloads time out on restricted networks.</div>
+                    <div class="vs-good" data-i18n="why2Good">✅ kuaitun: Pure Python 3.9+ standard library with zero third-party deps—Xray-core binaries for Linux/Windows/macOS and geo assets are bundled inside core/.</div>
+                </div>
+            </div>
+
+            <div class="why-card">
+                <div class="why-title" data-i18n="why3Title">💻 Problem 3: Tedious desktop toggling &amp; stuck OS proxies</div>
+                <div class="vs-row">
+                    <div class="vs-bad" data-i18n="why3Bad">❌ Manual proxy tweaks: Constantly toggling OS network settings, or forgetting to disable proxy and losing internet access.</div>
+                    <div class="vs-good" data-i18n="why3Good">✅ kuaitun: Type kt for smart CN/LAN routing + auto Windows/macOS system proxy (or kt -g for global); press Ctrl+C to cleanly restore OS settings.</div>
+                </div>
+            </div>
+
+            <div class="why-card">
+                <div class="why-title" data-i18n="why4Title">🐱 Problem 4: Phone works great, desktop Clash times out</div>
+                <div class="vs-row">
+                    <div class="vs-bad" data-i18n="why4Bad">❌ Hand-crafted Clash YAML: Easy to miss X25519MLKEM768 post-quantum handshake, misorder geosite:cn, or stall YouTube over QUIC.</div>
+                    <div class="vs-good" data-i18n="why4Good">✅ kuaitun: One vless:// URI works natively in Shadowrocket &amp; v2rayN, plus our offline browser converter below builds battle-tested Clash Verge Rev YAML.</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 2: 4 Interactive Guides -->
+    <section id="workflow">
+        <div class="sec-head">
+            <div class="sec-kicker" data-i18n="scKicker">INTERACTIVE WORKFLOW</div>
+            <h2 class="sec-title" data-i18n="scTitle">From Fresh Ubuntu VM to All Your Devices in 4 Tabs</h2>
+            <p class="sec-sub" data-i18n="scSub">Select your platform below—tweak options on the left and copy the ready-to-run commands on the right:</p>
+        </div>
+
+        <div class="scenario-tabs" id="scenarioTabs">
+            <button class="sc-tab active" type="button" data-sc="server">
+                <span class="sc-tab-icon">☁️</span>
+                <span class="sc-tab-title" data-i18n="tabServerTitle">Ubuntu Server Setup</span>
+                <span class="sc-tab-sub" data-i18n="tabServerSub">BBR + systemd in ~2 mins</span>
+            </button>
+            <button class="sc-tab" type="button" data-sc="cli">
+                <span class="sc-tab-icon">💻</span>
+                <span class="sc-tab-title" data-i18n="tabCliTitle">Desktop CLI (kt)</span>
+                <span class="sc-tab-sub" data-i18n="tabCliSub">Smart routing &amp; auto proxy</span>
+            </button>
+            <button class="sc-tab" type="button" data-sc="mobile">
+                <span class="sc-tab-icon">📱</span>
+                <span class="sc-tab-title" data-i18n="tabMobileTitle">Shadowrocket &amp; v2rayN</span>
+                <span class="sc-tab-sub" data-i18n="tabMobileSub">Direct vless:// URI import</span>
+            </button>
+            <button class="sc-tab" type="button" data-sc="clash">
+                <span class="sc-tab-icon">🐱</span>
+                <span class="sc-tab-title" data-i18n="tabClashTitle">Clash Verge Rev Pitfalls</span>
+                <span class="sc-tab-sub" data-i18n="tabClashSub">6 rules to avoid Timeout</span>
+            </button>
+        </div>
+
+        <div class="scenario-stage">
+            <div class="sc-story">
+                <span class="sc-badge" id="scBadge">Step 1 / 4</span>
+                <h3 class="sc-heading" id="scHeading"></h3>
+                <p class="sc-explain" id="scExplain"></p>
+                <div class="demo-box" id="scInteractive"></div>
+            </div>
+
+            <div class="code-panel">
+                <div class="code-panel-head">
+                    <span id="scCodeHead">Commands ready to paste</span>
+                    <button class="btn" type="button" id="copyScCode" style="padding:4px 10px; font-size:12px;" data-i18n="copyCode">Copy Code</button>
+                </div>
+                <pre id="scCode"></pre>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 3: Local VLESS -> Clash Verge Rev YAML Converter -->
+    <section id="converter">
+        <div class="sec-head">
+            <div class="sec-kicker" data-i18n="convKicker">100% LOCAL BROWSER TOOL · ZERO UPLOAD</div>
+            <h2 class="sec-title" data-i18n="convTitle">VLESS URI → Clash Verge Rev (Mihomo) YAML Generator</h2>
+            <p class="sec-sub" data-i18n-html="convSubHtml">Paste your <code>sudo kt uri</code> output below to generate a complete, rule-ordered <code>kuaitun.yaml</code> locally in your browser—your IP and keys never leave this page:</p>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat">
+                <div class="stat-label" data-i18n="statProto">Protocol Stack</div>
+                <div class="stat-value" id="statProto">VLESS + REALITY</div>
+                <div class="stat-note" id="statProtoNote">xtls-rprx-vision</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label" data-i18n="statServer">Server Endpoint</div>
+                <div class="stat-value" id="statServer">203.0.113.10:443</div>
+                <div class="stat-note" id="statServerNote">Parsed locally</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label" data-i18n="statSni">Camouflage SNI</div>
+                <div class="stat-value" id="statSni">www.microsoft.com</div>
+                <div class="stat-note" id="statFpNote">fp: chrome</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label" data-i18n="statPq">Post-Quantum &amp; QUIC</div>
+                <div class="stat-value" id="statPq">MLKEM768 / No-UDP443</div>
+                <div class="stat-note" data-i18n="statPqNote">Mihomo v1.19.33+ ready</div>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <div class="card-title">
+                    <span data-i18n="convInputTitle">Paste Your vless:// URI</span>
+                    <span class="chip" data-i18n="privacyChip">Offline Local Parse</span>
+                </div>
+
+                <div class="field">
+                    <label for="uriInput" data-i18n="labelUri">Server Share Link (from sudo kt uri)</label>
+                    <textarea class="textarea" id="uriInput" spellcheck="false"></textarea>
+                </div>
+
+                <div class="row">
+                    <div class="field">
+                        <label for="proxyNameInput" data-i18n="labelProxyName">Node Name (Optional)</label>
+                        <input class="input" id="proxyNameInput" value="" placeholder="Auto from #tag / kuaitun" />
+                    </div>
+                    <div class="field">
+                        <label for="mixedPortInput" data-i18n="labelMixedPort">Clash Mixed Port</label>
+                        <input class="input" id="mixedPortInput" type="number" value="7897" min="1024" max="65535" />
+                    </div>
+                </div>
+
+                <div class="check-grid">
+                    <label class="check-row">
+                        <input type="checkbox" id="optMlkem" checked />
+                        <span data-i18n="optMlkem">Enable support-x25519mlkem768 (Required by Xray v26.9.8+)</span>
+                    </label>
+                    <label class="check-row">
+                        <input type="checkbox" id="optBlockQuic" checked />
+                        <span data-i18n="optBlockQuic">Block UDP 443 (QUIC) to fix desktop YouTube buffering</span>
+                    </label>
+                    <label class="check-row">
+                        <input type="checkbox" id="optLockGoogle" checked />
+                        <span data-i18n="optLockGoogle">Lock YouTube / Google / gstatic before GEOSITE,cn</span>
+                    </label>
+                    <label class="check-row">
+                        <input type="checkbox" id="optDisableIpv6" checked />
+                        <span data-i18n="optDisableIpv6">Set ipv6: false (Avoid slow dual-stack routing)</span>
+                    </label>
+                </div>
+
+                <div class="demo-status" id="parseStatus"></div>
+
+                <div class="btn-row">
+                    <button class="btn btn-primary" id="pasteUriBtn" type="button" data-i18n="btnPaste">Paste Clipboard</button>
+                    <button class="btn" id="loadSampleBtn" type="button" data-i18n="btnSample">Load Sample URI</button>
+                    <button class="btn btn-danger" id="clearUriBtn" type="button" data-i18n="btnClearUri">Clear</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <span data-i18n="convOutputTitle">Generated kuaitun.yaml</span>
+                    <div class="btn-row" style="margin-top:0;">
+                        <button class="btn" id="copyYamlBtn" type="button" data-i18n="btnCopyYaml">Copy YAML</button>
+                        <button class="btn btn-primary" id="downloadYamlBtn" type="button" data-i18n="btnDownloadYaml">Download .yaml</button>
+                    </div>
+                </div>
+
+                <div class="code-panel">
+                    <div class="code-panel-head">
+                        <span data-i18n="yamlHint">Clash Verge Rev → Profiles → New → Local</span>
+                        <span class="chip" id="yamlLinesChip">0 lines</span>
+                    </div>
+                    <pre class="yaml-pre" id="yamlOutput"></pre>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 4: Command Reference & Maintenance -->
+    <section id="commands">
+        <div class="sec-head">
+            <div class="sec-kicker" data-i18n="cmdKicker">COMMAND REFERENCE &amp; MAINTENANCE</div>
+            <h2 class="sec-title" data-i18n="cmdTitle">Everyday Commands, Upgrading &amp; Clean Uninstall</h2>
+            <p class="sec-sub" data-i18n="cmdSub">Keep these snippets handy for managing both your Ubuntu server and your local desktop client:</p>
+        </div>
+
+        <div class="install-grid">
+            <div class="code-panel">
+                <div class="code-panel-head">
+                    <span data-i18n="cmdClientHead">Local Computer (Client CLI)</span>
+                    <button class="btn" type="button" id="copyClientCmd" style="padding:4px 10px; font-size:12px;" data-i18n="copy">Copy</button>
+                </div>
+                <pre id="clientCmdPre"></pre>
+            </div>
+
+            <div class="code-panel">
+                <div class="code-panel-head">
+                    <span data-i18n="cmdServerHead">Ubuntu VM (Server &amp; systemd)</span>
+                    <button class="btn" type="button" id="copyServerCmd" style="padding:4px 10px; font-size:12px;" data-i18n="copy">Copy</button>
+                </div>
+                <pre id="serverCmdPre"></pre>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        MIT License © 2026 <a href="https://github.com/GallantTarry/kuaitun" target="_blank" rel="noopener">GallantTarry / kuaitun</a> ·
+        <span data-i18n="footerPowered">Powered by</span> <a href="https://github.com/XTLS/Xray-core" target="_blank" rel="noopener">XTLS/Xray-core</a> (MPL-2.0)
+    </footer>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    const SAMPLE_URI =
+        'vless://11111111-2222-4333-8444-555555555555@203.0.113.10:443' +
+        '?encryption=none&flow=xtls-rprx-vision&security=reality' +
+        '&sni=www.microsoft.com&fp=chrome' +
+        '&pbk=EXAMPLE_PUBLIC_KEY_REPLACE_WITH_YOUR_OWN_KEY' +
+        '&sid=0123456789abcdef&type=tcp#kuaitun';
+
+    const i18n = {
+        en: {
+            pageTitle: 'kuaitun v1.0.0 — Minimalist VLESS + Vision + REALITY Tunnel CLI',
+            navWhy: 'Why kuaitun',
+            navWorkflow: '4-Part Guide',
+            navConverter: 'Clash Converter',
+            navCommands: 'CLI Reference',
+            eyebrow: 'NET / KUAITUN · ZERO DEPENDENCIES · VLESS + VISION + REALITY',
+            heroTitlePre: 'Deploy your private tunnel, ',
+            heroTitleGrad: 'connect with two letters (kt)',
+            heroDesc: 'A minimalist, zero-dependency Python CLI wrapping bundled multi-platform Xray-core binaries and shared GeoIP/GeoSite routing databases. No domain name, no SSL certificate, no hand-written JSON—deploy on Ubuntu with one command and share the same link across desktop CLI, Shadowrocket, and Clash Verge Rev.',
+            heroCta: '⚡ VLESS → Clash YAML Converter',
+            copy: 'Copy',
+            copyCode: 'Copy Code',
+            copied: 'Copied to clipboard',
+            whyKicker: 'WHY KUAITUN',
+            whyTitle: 'Why build a minimalist tunnel CLI around Xray-core?',
+            whySub: 'Setting up a self-hosted tunnel usually turns into a weekend of YAML, certificates, and broken system proxies. kuaitun strips away all four headaches:',
+            why1Title: '🛠️ Problem 1: Domains, TLS certs & manual JSON configs',
+            why1Bad: '❌ Traditional setups: Buy a domain, configure DNS + Nginx + Let\'s Encrypt renewals, and debug hundreds of lines of JSON.',
+            why1Good: '✅ kuaitun: Run sudo kt serve --daemon to auto-generate UUID/X25519/shortId, enable TCP BBR, register systemd, and print a standard vless:// URI.',
+            why2Title: '📦 Problem 2: Failed binary downloads & dependency bloat',
+            why2Bad: '❌ Heavy installers: Require Node/Go/Docker runtimes or fail halfway when GitHub downloads time out on restricted networks.',
+            why2Good: '✅ kuaitun: Pure Python 3.9+ standard library with zero third-party deps—Xray-core binaries for Linux/Windows/macOS and geo assets are bundled inside core/.',
+            why3Title: '💻 Problem 3: Tedious desktop toggling & stuck OS proxies',
+            why3Bad: '❌ Manual proxy tweaks: Constantly toggling OS network settings, or forgetting to disable proxy and losing internet access.',
+            why3Good: '✅ kuaitun: Type kt for smart CN/LAN routing + auto Windows/macOS system proxy (or kt -g for global); press Ctrl+C to cleanly restore OS settings.',
+            why4Title: '🐱 Problem 4: Phone works great, desktop Clash times out',
+            why4Bad: '❌ Hand-crafted Clash YAML: Easy to miss X25519MLKEM768 post-quantum handshake, misorder geosite:cn, or stall YouTube over QUIC.',
+            why4Good: '✅ kuaitun: One vless:// URI works natively in Shadowrocket & v2rayN, plus our offline browser converter below builds battle-tested Clash Verge Rev YAML.',
+            scKicker: 'INTERACTIVE WORKFLOW',
+            scTitle: 'From Fresh Ubuntu VM to All Your Devices in 4 Tabs',
+            scSub: 'Select your platform below—tweak options on the left and copy the ready-to-run commands on the right:',
+            tabServerTitle: 'Ubuntu Server Setup',
+            tabServerSub: 'BBR + systemd in ~2 mins',
+            tabCliTitle: 'Desktop CLI (kt)',
+            tabCliSub: 'Smart routing & auto proxy',
+            tabMobileTitle: 'Shadowrocket & v2rayN',
+            tabMobileSub: 'Direct vless:// URI import',
+            tabClashTitle: 'Clash Verge Rev Pitfalls',
+            tabClashSub: '6 rules to avoid Timeout',
+            convKicker: '100% LOCAL BROWSER TOOL · ZERO UPLOAD',
+            convTitle: 'VLESS URI → Clash Verge Rev (Mihomo) YAML Generator',
+            convSubHtml: 'Paste your <code>sudo kt uri</code> output below to generate a complete, rule-ordered <code>kuaitun.yaml</code> locally in your browser—your IP and keys never leave this page:',
+            statProto: 'Protocol Stack',
+            statServer: 'Server Endpoint',
+            statSni: 'Camouflage SNI',
+            statPq: 'Post-Quantum & QUIC',
+            statPqNote: 'Mihomo v1.19.33+ ready',
+            convInputTitle: 'Paste Your vless:// URI',
+            privacyChip: 'Offline Local Parse',
+            labelUri: 'Server Share Link (from sudo kt uri)',
+            labelProxyName: 'Node Name (Optional)',
+            proxyNamePlaceholder: 'Auto from #tag / kuaitun',
+            uriPlaceholder: 'Paste vless://... here (quotes are stripped automatically)',
+            labelMixedPort: 'Clash Mixed Port',
+            optMlkem: 'Enable support-x25519mlkem768 (Required by Xray v26.9.8+)',
+            optBlockQuic: 'Block UDP 443 (QUIC) to fix desktop YouTube buffering',
+            optLockGoogle: 'Lock YouTube / Google / gstatic before GEOSITE,cn',
+            optDisableIpv6: 'Set ipv6: false (Avoid slow dual-stack routing)',
+            btnPaste: 'Paste Clipboard',
+            btnSample: 'Load Sample URI',
+            btnClearUri: 'Clear',
+            convOutputTitle: 'Generated kuaitun.yaml',
+            btnCopyYaml: 'Copy YAML',
+            btnDownloadYaml: 'Download .yaml',
+            yamlHint: 'Clash Verge Rev → Profiles → New → Local',
+            cmdKicker: 'COMMAND REFERENCE & MAINTENANCE',
+            cmdTitle: 'Everyday Commands, Upgrading & Clean Uninstall',
+            cmdSub: 'Keep these snippets handy for managing both your Ubuntu server and your local desktop client:',
+            cmdClientHead: 'Local Computer (Client CLI)',
+            cmdServerHead: 'Ubuntu VM (Server & systemd)',
+            footerPowered: 'Powered by'
+        },
+        zh: {
+            pageTitle: 'kuaitun v1.0.0 — 极简零依赖 VLESS + Vision + REALITY 命令行隧道',
+            navWhy: '为什么用它',
+            navWorkflow: '4 步上手指南',
+            navConverter: 'Clash 配置生成',
+            navCommands: '命令速查',
+            eyebrow: 'NET / KUAITUN · 零依赖 · VLESS + VISION + REALITY',
+            heroTitlePre: '一条命令部署私人隧道，',
+            heroTitleGrad: '两个字母 (kt) 随手直连',
+            heroDesc: '基于 Xray-core 的极简零依赖 Python 命令行隧道工具，仓库内置全平台内核与智能分流库。无需买域名、无需 SSL 证书、不用手写 JSON——Ubuntu 虚拟机一把梭启动，同一条链接通吃本地 kt、iOS 小火箭与桌面 Clash Verge Rev。',
+            heroCta: '⚡ 在线生成 Clash Verge YAML',
+            copy: '复制',
+            copyCode: '复制代码',
+            copied: '已复制到剪贴板',
+            whyKicker: 'WHY KUAITUN',
+            whyTitle: '为什么把 Xray-core 封装成两个字母的命令行工具？',
+            whySub: '自己搭一条稳定隧道往往要折腾域名、证书、内核下载和系统代理。kuaitun 直接把这四个痛点全部砍掉：',
+            why1Title: '🛠️ 痛点一：买域名、配证书、手写几百行 JSON',
+            why1Bad: '❌ 传统方案：得先买域名做解析，再配 Nginx 和证书自动续签，一不小心少个逗号就启动失败。',
+            why1Good: '✅ kuaitun：服务端一句 sudo kt serve --daemon，自动生成密钥、开启 TCP BBR、注册 systemd 开机自启并吐出标准 vless:// 链接。',
+            why2Title: '📦 痛点二：联网下内核超时、依赖环境一团糟',
+            why2Bad: '❌ 臃肿脚本：动辄要求装 Docker / Node 运行环境，或者启动时去 GitHub 拉内核直接卡死超时。',
+            why2Good: '✅ kuaitun：纯 Python 3.9+ 标准库零依赖，core/ 已内置 Linux / Windows / macOS 全平台内核与共享 geoip/geosite 分流库。',
+            why3Title: '💻 痛点三：电脑代理开关繁琐，强关容易断网',
+            why3Bad: '❌ 手动切代理：每天进系统设置开开关关，忘记关代理直接导致整个电脑网页打不开。',
+            why3Good: '✅ kuaitun：敲 kt 自动开启智能分流并接管 Windows/macOS 系统代理（kt -g 全局），用完按 Ctrl+C 自动无痕还原。',
+            why4Title: '🐱 痛点四：手机秒连，电脑 Clash 导入却一直 Timeout',
+            why4Bad: '❌ 手写 Clash YAML：极易漏写后量子握手参数、写反 geosite:cn 规则顺序，或被 QUIC 拖卡 YouTube。',
+            why4Good: '✅ kuaitun：一条链接原生通吃 Shadowrocket 与 v2rayN，下方更自带纯本地 Clash Verge Rev 避坑配置生成器。',
+            scKicker: 'INTERACTIVE WORKFLOW',
+            scTitle: '从全新 Ubuntu 虚拟机到全端畅连（4 个场景一步到位）',
+            scSub: '点选下方任意场景，左边可按你的端口和习惯实时微调，右边就是可直接复制执行的命令：',
+            tabServerTitle: 'Ubuntu 服务端部署',
+            tabServerSub: '2 分钟开启 BBR + 后台常驻',
+            tabCliTitle: '本地电脑命令行 (kt)',
+            tabCliSub: '智能分流 + 自动接管代理',
+            tabMobileTitle: '小火箭 & v2rayN 导入',
+            tabMobileSub: '原生链接一键粘贴直连',
+            tabClashTitle: 'Clash Verge 避坑指南',
+            tabClashSub: '解决 Timeout 与规则不生效',
+            convKicker: '100% 浏览器纯本地转换 · 绝不上传密钥',
+            convTitle: 'VLESS 链接 → Clash Verge Rev (Mihomo) YAML 生成器',
+            convSubHtml: '粘贴你的 <code>sudo kt uri</code> 分享链接，在本地浏览器直接生成规则顺序完整、内置避坑参数的 <code>kuaitun.yaml</code>，服务器 IP 和密钥绝不离开本机：',
+            statProto: '协议栈',
+            statServer: '服务器地址',
+            statSni: '伪装域名 (SNI)',
+            statPq: '后量子 & QUIC 优化',
+            statPqNote: '适配 Mihomo v1.19.33+',
+            convInputTitle: '粘贴你的 vless:// 链接',
+            privacyChip: '纯本地离线解析',
+            labelUri: '服务端分享链接（执行 sudo kt uri 获取）',
+            labelProxyName: '节点名称（留空则自动读 #标签）',
+            proxyNamePlaceholder: '自动识别 #标签 / 默认 kuaitun',
+            uriPlaceholder: '在这里粘贴 vless://... 链接（会自动去除两端引号和换行）',
+            labelMixedPort: 'Clash 混合端口',
+            optMlkem: '开启 support-x25519mlkem768（新版 Xray v26.9.8+ 必开，防 Timeout）',
+            optBlockQuic: '屏蔽 UDP 443 (QUIC)（强制回退 HTTP/2，缓解电脑 YouTube 卡顿）',
+            optLockGoogle: '把 YouTube / Google / gstatic 锁定在 GEOSITE,cn 之前（防规则失效）',
+            optDisableIpv6: '关闭 ipv6: false（避免部分宽带双栈绕路拖慢加载）',
+            btnPaste: '粘贴剪贴板',
+            btnSample: '载入示例链接',
+            btnClearUri: '清空',
+            convOutputTitle: '生成的 kuaitun.yaml',
+            btnCopyYaml: '复制 YAML',
+            btnDownloadYaml: '下载 .yaml 文件',
+            yamlHint: 'Clash Verge Rev → 订阅 → 新建 → Local 本地导入',
+            cmdKicker: 'COMMAND REFERENCE & MAINTENANCE',
+            cmdTitle: '日常命令速查、一键升级与彻底卸载',
+            cmdSub: '本地电脑与 Ubuntu 服务端常用运维命令汇总，随时一键复制：',
+            cmdClientHead: '本地电脑（客户端 CLI）',
+            cmdServerHead: 'Ubuntu 虚拟机（服务端 systemd）',
+            footerPowered: '底层核心'
+        }
+    };
+
+    // State
+    let lang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    let currentTab = 'server';
+    let serverPort = '443';
+    let serverSni = 'www.microsoft.com';
+    let serverDaemon = true;
+    let cliMode = 'smart';
+    let mobileClient = 'shadowrocket';
+    let lastParsed = null;
+
+    // Toast & Clipboard
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    const toast = (msg) => {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+    };
+
+    const copyText = async (text, customMsg) => {
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            toast(customMsg || i18n[lang].copied);
+        } catch {
+            toast(lang === 'zh' ? '复制失败，请手动全选复制' : 'Copy failed — please copy manually');
+        }
+    };
+
+    // Workflow Renderer
+    function renderWorkflow() {
+        document.querySelectorAll('.sc-tab').forEach((t) => {
+            t.classList.toggle('active', t.dataset.sc === currentTab);
+        });
+
+        const badge = document.getElementById('scBadge');
+        const heading = document.getElementById('scHeading');
+        const explain = document.getElementById('scExplain');
+        const box = document.getElementById('scInteractive');
+        const codeHead = document.getElementById('scCodeHead');
+        const codeEl = document.getElementById('scCode');
+        box.innerHTML = '';
+
+        if (currentTab === 'server') {
+            badge.textContent = lang === 'zh' ? '场景 1 / 4 · Ubuntu 服务端部署' : 'Part 1 / 4 · Ubuntu Server Setup';
+            heading.textContent = lang === 'zh'
+                ? '在云厂商网页终端里 4 行命令启动（无需配本地 SSH）'
+                : 'Deploy Inside Your Cloud Browser Terminal in 4 Commands';
+            explain.innerHTML = lang === 'zh'
+                ? '先在云控制台（GCP / AWS / Vultr）放行入站 <strong>TCP 端口</strong>（默认 <code>443</code>），直接点网页里的 SSH / Console 按钮运行右侧命令即可自动开启 BBR、生成密钥并注册 <code>systemd</code> 常驻服务。'
+                : 'First open inbound <strong>TCP port</strong> (default <code>443</code>) in your cloud firewall (GCP / AWS / Vultr), then run these commands directly in the web SSH/Console terminal to enable BBR, generate keys, and start <code>systemd</code>.';
+            codeHead.textContent = lang === 'zh' ? 'Ubuntu 终端直接复制运行' : 'Paste directly into Ubuntu terminal';
+
+            const title = document.createElement('div');
+            title.className = 'demo-box-title';
+            title.textContent = lang === 'zh' ? '⚙️ 自定义服务端参数（右侧命令实时联动）' : '⚙️ Customize Server Flags (Updates Live)';
+
+            const row = document.createElement('div');
+            row.className = 'row';
+
+            const fPort = document.createElement('div');
+            fPort.className = 'field';
+            fPort.style.marginBottom = '0';
+            const lPort = document.createElement('label');
+            lPort.textContent = lang === 'zh' ? '监听端口 (--port)' : 'TCP Port (--port)';
+            const iPort = document.createElement('input');
+            iPort.className = 'input';
+            iPort.inputMode = 'numeric';
+            iPort.value = serverPort;
+            iPort.oninput = () => {
+                const digits = iPort.value.replace(/[^\d]/g, '');
+                const num = Number(digits);
+                serverPort = (digits && num >= 1 && num <= 65535) ? String(num) : '443';
+                updateServerCode();
+            };
+            fPort.append(lPort, iPort);
+
+            const fSni = document.createElement('div');
+            fSni.className = 'field';
+            fSni.style.marginBottom = '0';
+            const lSni = document.createElement('label');
+            lSni.textContent = lang === 'zh' ? '伪装域名 (--sni)' : 'REALITY SNI (--sni)';
+            const iSni = document.createElement('input');
+            iSni.className = 'input';
+            iSni.value = serverSni;
+            iSni.oninput = () => {
+                const cleaned = iSni.value.trim().replace(/[^a-zA-Z0-9.-]/g, '');
+                serverSni = cleaned || 'www.microsoft.com';
+                updateServerCode();
+            };
+            fSni.append(lSni, iSni);
+            row.append(fPort, fSni);
+
+            const daemonLabel = document.createElement('label');
+            daemonLabel.className = 'check-row';
+            const daemonCb = document.createElement('input');
+            daemonCb.type = 'checkbox';
+            daemonCb.checked = serverDaemon;
+            daemonCb.onchange = () => {
+                serverDaemon = daemonCb.checked;
+                updateServerCode();
+            };
+            const daemonTxt = document.createElement('span');
+            daemonTxt.textContent = lang === 'zh'
+                ? '注册为 systemd 后台开机自启服务 (--daemon)'
+                : 'Install as 24/7 systemd background service (--daemon)';
+            daemonLabel.append(daemonCb, daemonTxt);
+
+            const note = document.createElement('div');
+            note.className = 'demo-status ok';
+            note.textContent = lang === 'zh'
+                ? '💡 启动后会打印一条 vless:// 分享链接；之后随时可在服务器运行 sudo kt uri 重新查看。'
+                : '💡 Startup prints your vless:// share URI; run sudo kt uri anytime later to print it again.';
+
+            const updateServerCode = () => {
+                const flags = [];
+                if (serverDaemon) flags.push('--daemon');
+                if (serverPort !== '443') flags.push(`--port ${serverPort}`);
+                if (serverSni !== 'www.microsoft.com') flags.push(`--sni ${serverSni}`);
+                const serveCmd = `sudo kt serve${flags.length ? ' ' + flags.join(' ') : ''}`;
+                codeEl.textContent =
+                    `# ${lang === 'zh' ? '1. 如开启了 Ubuntu 本地防火墙 UFW，先放行端口' : '1. Allow port if Ubuntu UFW is enabled'}\n` +
+                    `sudo ufw allow ${serverPort}/tcp\n\n` +
+                    `# ${lang === 'zh' ? '2. 克隆仓库并安装全局命令' : '2. Clone repo and install global command'}\n` +
+                    `git clone https://github.com/GallantTarry/kuaitun.git\n` +
+                    `cd kuaitun\n` +
+                    `bash install.sh\n\n` +
+                    `# ${lang === 'zh' ? '3. 一键初始化密钥、开启 BBR 并启动服务' : '3. Generate keys, enable BBR, and start server'}\n` +
+                    `${serveCmd}`;
+            };
+
+            box.append(title, row, daemonLabel, note);
+            updateServerCode();
+        } else if (currentTab === 'cli') {
+            badge.textContent = lang === 'zh' ? '场景 2 / 4 · 本地电脑命令行' : 'Part 2 / 4 · Desktop CLI (kt)';
+            heading.textContent = lang === 'zh'
+                ? '首次粘贴一次链接，以后每天只敲 kt 回车'
+                : 'Paste Your Link Once, Then Just Type kt Daily';
+            explain.innerHTML = lang === 'zh'
+                ? 'Windows / macOS / Linux 均可直接通过 <code>pip install .</code> 安装。内置 <code>core/</code> 内核免下载，用完按 <strong>Ctrl + C</strong> 自动无痕还原系统代理设置。'
+                : 'Install via <code>pip install .</code> on Windows, macOS, or Linux. Bundled <code>core/</code> binaries start offline instantly, and pressing <strong>Ctrl + C</strong> cleanly restores your OS proxy.';
+            codeHead.textContent = lang === 'zh' ? '本地 PowerShell / 终端运行' : 'Run in local PowerShell / Terminal';
+
+            const title = document.createElement('div');
+            title.className = 'demo-box-title';
+            title.textContent = lang === 'zh' ? '🎛️ 选择连接模式预览命令' : '🎛️ Pick a Connection Mode';
+
+            const modes = [
+                { id: 'smart', zh: '智能分流 (kt)', en: 'Smart Routing (kt)' },
+                { id: 'global', zh: '全局代理 (kt -g)', en: 'Global Proxy (kt -g)' },
+                { id: 'noproxy', zh: '仅开本地端口', en: 'Local Ports Only' },
+                { id: 'custom', zh: '自定义端口', en: 'Custom Ports' }
+            ];
+
+            const pills = document.createElement('div');
+            pills.className = 'mode-pills';
+
+            const desc = document.createElement('div');
+            desc.className = 'demo-status ok';
+
+            const updateCliCode = () => {
+                pills.querySelectorAll('.mode-pill').forEach((p) => {
+                    p.classList.toggle('active', p.dataset.mode === cliMode);
+                });
+                let runLine = 'kt';
+                let httpPort = '10809';
+                if (cliMode === 'smart') {
+                    desc.textContent = lang === 'zh'
+                        ? '推荐日常使用：国内网站与局域网直连不绕路，海外流量走你的服务器，并自动设置 Windows/macOS 系统代理。'
+                        : 'Recommended default: LAN & mainland China traffic goes direct while foreign traffic tunnels through your server, with automatic OS proxy.';
+                    runLine = 'kt';
+                } else if (cliMode === 'global') {
+                    desc.textContent = lang === 'zh'
+                        ? '全局模式：电脑全部流量统一走服务器出口，适合检查服务器 IP 或访问未被分流库覆盖的冷门网站。'
+                        : 'Global mode: Routes all traffic through your server—ideal for testing exit IP or reaching uncategorized domains.';
+                    runLine = 'kt -g';
+                } else if (cliMode === 'noproxy') {
+                    desc.textContent = lang === 'zh'
+                        ? '静默端口模式：仅在本机开放 SOCKS5 (10808) 和 HTTP (10809)，不修改系统代理，适合给终端或浏览器插件单独使用。'
+                        : 'Ports only: Exposes local SOCKS5 (10808) and HTTP (10809) without touching OS system proxy settings.';
+                    runLine = 'kt --no-proxy';
+                } else {
+                    desc.textContent = lang === 'zh'
+                        ? '自定义端口模式：如果本机 10808 / 10809 端口已被其他软件占用，可通过参数自由指定新端口。'
+                        : 'Custom ports: Override default 10808 / 10809 ports whenever another local proxy is already bound.';
+                    runLine = 'kt --socks-port 1080 --http-port 1081';
+                    httpPort = '1081';
+                }
+
+                codeEl.textContent =
+                    `# ${lang === 'zh' ? '1. 克隆并安装（首次）' : '1. Clone & install (one-time)'}\n` +
+                    `git clone https://github.com/GallantTarry/kuaitun.git\n` +
+                    `cd kuaitun && pip install .\n` +
+                    `kt status\n\n` +
+                    `# ${lang === 'zh' ? '2. 首次保存链接（务必加英文双引号防止 & 截断）' : '2. First run with URI (wrap in double quotes!)'}\n` +
+                    `kt "vless://YOUR_UUID@YOUR_SERVER_IP:443?..."\n\n` +
+                    `# ${lang === 'zh' ? '3. 日常一键启动当前所选模式' : '3. Daily run in selected mode'}\n` +
+                    `${runLine}\n\n` +
+                    `# ${lang === 'zh' ? '4. 新开终端验证出口 IP（按 Ctrl+C 安全退出并还原代理）' : '4. Verify exit IP in another terminal (Ctrl+C to restore proxy)'}\n` +
+                    `curl -x http://127.0.0.1:${httpPort} https://ip.sb`;
+            };
+
+            modes.forEach((m) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'mode-pill';
+                btn.dataset.mode = m.id;
+                btn.textContent = lang === 'zh' ? m.zh : m.en;
+                btn.onclick = () => {
+                    cliMode = m.id;
+                    updateCliCode();
+                };
+                pills.appendChild(btn);
+            });
+
+            box.append(title, pills, desc);
+            updateCliCode();
+        } else if (currentTab === 'mobile') {
+            badge.textContent = lang === 'zh' ? '场景 3 / 4 · 手机与 GUI 客户端' : 'Part 3 / 4 · Mobile & GUI Clients';
+            heading.textContent = lang === 'zh'
+                ? '原生支持 Shadowrocket（小火箭）与 Windows v2rayN'
+                : 'Works Out of the Box in Shadowrocket & v2rayN';
+            explain.innerHTML = lang === 'zh'
+                ? '底层采用标准 <code>VLESS + XTLS-Vision + REALITY</code> 协议，直接复制服务端 <code>sudo kt uri</code> 输出的链接即可导入，无需手改格式。'
+                : 'Built on standard <code>VLESS + XTLS-Vision + REALITY</code>, your <code>sudo kt uri</code> link imports directly from clipboard with zero manual reformatting.';
+            codeHead.textContent = lang === 'zh' ? '导入步骤与关键核对项' : 'Import checklist & key parameters';
+
+            const title = document.createElement('div');
+            title.className = 'demo-box-title';
+            title.textContent = lang === 'zh' ? '📲 切换客户端查看对应步骤' : '📲 Choose Your Client App';
+
+            const pills = document.createElement('div');
+            pills.className = 'mode-pills';
+            const clients = [
+                { id: 'shadowrocket', zh: 'iOS Shadowrocket（小火箭）', en: 'iOS Shadowrocket' },
+                { id: 'v2rayn', zh: 'Windows v2rayN（免 YAML）', en: 'Windows v2rayN (Zero-YAML)' }
+            ];
+
+            const desc = document.createElement('div');
+            desc.className = 'demo-status';
+
+            const updateMobile = () => {
+                pills.querySelectorAll('.mode-pill').forEach((p) => {
+                    p.classList.toggle('active', p.dataset.client === mobileClient);
+                });
+                if (mobileClient === 'shadowrocket') {
+                    desc.className = 'demo-status ok';
+                    desc.textContent = lang === 'zh'
+                        ? 'iOS 端体验最省心：复制 vless:// 链接后打开小火箭即自动弹窗添加。日常路由建议选「配置」，排障时切「代理」。'
+                        : 'Fastest on iOS: copy your vless:// URI and open Shadowrocket to auto-import. Use "Config" routing daily or "Proxy" while testing.';
+                    codeEl.textContent = lang === 'zh'
+                        ? `# iOS Shadowrocket（小火箭）导入核对清单\n1. 在 Ubuntu 服务器运行：sudo kt uri\n2. 复制整条 vless://... 链接传到手机（用完清理聊天记录）\n3. 打开 Shadowrocket → 确认添加剪贴板节点（或点右上角 + 导入）\n4. 若连不上，点节点右侧 ⓘ 核对以下 5 项：\n   - 类型 (Type)     : VLESS\n   - 流控 (Flow)     : xtls-rprx-vision\n   - TLS / Reality   : 已开启，SNI = www.microsoft.com\n   - 公钥 / Short ID : 与 pbk / sid 参数完全一致\n   - uTLS 指纹       : chrome\n5. 点击「连通性测试」确认有毫秒数，全局路由选「配置」即可`
+                        : `# iOS Shadowrocket Import Checklist\n1. Run on your Ubuntu server: sudo kt uri\n2. Copy the full vless://... URI to your iPhone (clear chat history after)\n3. Open Shadowrocket → accept clipboard prompt (or tap + in top-right)\n4. If it fails to connect, tap ⓘ and verify:\n   - Type          : VLESS\n   - Flow          : xtls-rprx-vision\n   - TLS / Reality : Enabled, SNI = www.microsoft.com\n   - PublicKey/SID : Exact match with pbk / sid\n   - uTLS          : chrome\n5. Run Connectivity Test and set Global Routing to "Config"`;
+                } else {
+                    desc.className = 'demo-status ok';
+                    desc.textContent = lang === 'zh'
+                        ? '如果你在 Windows 上不想折腾 Clash 的 YAML 文件，v2rayN 底层同样是 Xray-core，复制链接按 Ctrl+V 即可直接用。'
+                        : 'Prefer a Windows GUI without touching YAML? v2rayN uses Xray-core natively—just copy the URI and press Ctrl + V.';
+                    codeEl.textContent = lang === 'zh'
+                        ? `# Windows v2rayN 一键导入（零 YAML 替代方案）\n1. 先关闭命令行的 kt 和 Clash 系统代理，避免代理设置冲突\n2. 复制服务端生成的整条 vless://... 链接\n3. 打开 v2rayN 主界面，直接按 Ctrl + V 一键导入节点\n4. 选中 kuaitun 节点按 Enter 设为活动服务器，按 Ctrl + R 测真连接延迟\n5. 底部系统代理切到「自动配置系统代理」，路由选「绕过大陆」即可`
+                        : `# Windows v2rayN One-Key Import (Zero-YAML Alternative)\n1. Stop CLI kt or Clash system proxy first to avoid proxy conflicts\n2. Copy your full vless://... URI from sudo kt uri\n3. Focus the v2rayN main window and press Ctrl + V\n4. Select kuaitun, press Enter to activate, and Ctrl + R to test real delay\n5. Set System Proxy to "Set system proxy" and Routing to bypass LAN/CN`;
+                }
+            };
+
+            clients.forEach((c) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'mode-pill';
+                btn.dataset.client = c.id;
+                btn.textContent = lang === 'zh' ? c.zh : c.en;
+                btn.onclick = () => {
+                    mobileClient = c.id;
+                    updateMobile();
+                };
+                pills.appendChild(btn);
+            });
+
+            box.append(title, pills, desc);
+            updateMobile();
+        } else if (currentTab === 'clash') {
+            badge.textContent = lang === 'zh' ? '场景 4 / 4 · Clash Verge Rev 避坑清单' : 'Part 4 / 4 · Clash Verge Rev Pitfalls';
+            heading.textContent = lang === 'zh'
+                ? '写给 Clash Verge Rev 的 6 条实战铁律（告别 Timeout 与规则失效）'
+                : '6 Battle-Tested Rules for Clash Verge Rev (Mihomo)';
+            explain.innerHTML = lang === 'zh'
+                ? '<strong>老版 Clash for Windows 已停更且不支持 REALITY</strong>，桌面端务必使用基于 <strong>Mihomo 内核</strong> 的 Clash Verge Rev / Mihomo Party（建议内核 <code>v1.19.33+</code>）。下方转换器已把全部 6 条优化默认内置。'
+                : '<strong>Legacy Clash for Windows cannot parse REALITY</strong>. Use a <strong>Mihomo-powered</strong> client such as Clash Verge Rev or Mihomo Party (<code>v1.19.33+</code>). Our converter below bakes all 6 fixes in by default.';
+            codeHead.textContent = lang === 'zh' ? 'Clash Verge Rev 导入 5 步走' : '5-Step Import in Clash Verge Rev';
+
+            const gotchas = lang === 'zh' ? [
+                ['1. 必加 support-x25519mlkem768: true', '新版 Xray 服务端默认要求后量子密钥份额，Mihomo 漏配这一行就会一直 Timeout 或报 REALITY authentication failed。'],
+                ['2. YouTube / Google 必须排在 GEOSITE,cn 之前', '部分规则库把 gstatic/googleapis 标了 @cn，顺序写反就会出现“全局秒开，切回规则打不开 YouTube”。'],
+                ['3. GEOIP,CN 必带 no-resolve 且开启 respect-rules', '避免海外域名在本地触发被污染的 DNS 查询，同时配齐 proxy-server-nameserver 防止解析死循环。'],
+                ['4. 拦截 UDP 443 (QUIC) + 关闭 IPv6', '强制 Chrome/Edge 回退到更稳的 TCP (HTTP/2)，大幅减少电脑端看 YouTube 卡顿转圈。'],
+                ['5. 事后修改请在软件内点「编辑文件」', 'Local 导入会拷贝一份到软件内部目录，改桌面原文件不会同步；切勿删掉 proxy-groups 或 rules。'],
+                ['6. 系统校时与 GeoData 数据库', 'REALITY 对时间偏差敏感，超时先同步 Windows 时间；报缺地理库则先全局点一次「更新 GeoData」。']
+            ] : [
+                ['1. Always set support-x25519mlkem768: true', 'Newer Xray servers expect the post-quantum key share; omitting this in Mihomo causes Timeout / REALITY auth failure.'],
+                ['2. Put YouTube / Google BEFORE GEOSITE,cn', 'Some geosite builds tag gstatic/googleapis as @cn, causing Global mode to work while Rule mode breaks YouTube.'],
+                ['3. Keep no-resolve on GEOIP,CN + respect-rules', 'Prevents polluted local DNS lookups and pairs with IP-based proxy-server-nameserver to avoid DNS loops.'],
+                ['4. Reject UDP 443 (QUIC) + set ipv6: false', 'Forces browsers onto stable TCP (HTTP/2) over the tunnel, fixing desktop YouTube buffering stalls.'],
+                ['5. Always edit via "Edit File" inside the app', 'Local imports copy the YAML internally; editing the desktop file later will not take effect.'],
+                ['6. Sync OS clock & GeoData', 'REALITY handshakes reject skewed clocks; if GeoData is missing, switch to Global once and click Update GeoData.']
+            ];
+
+            const list = document.createElement('div');
+            list.className = 'gotcha-list';
+            gotchas.forEach(([t, d]) => {
+                const item = document.createElement('div');
+                item.className = 'gotcha-item';
+                const strong = document.createElement('strong');
+                strong.textContent = t;
+                const span = document.createElement('span');
+                span.textContent = d;
+                item.append(strong, span);
+                list.appendChild(item);
+            });
+
+            const jumpRow = document.createElement('div');
+            jumpRow.className = 'btn-row';
+            jumpRow.style.marginTop = '2px';
+            const jumpBtn = document.createElement('a');
+            jumpBtn.className = 'btn btn-primary';
+            jumpBtn.href = '#converter';
+            jumpBtn.textContent = lang === 'zh' ? '👇 立即去下方一键生成 kuaitun.yaml' : '👇 Jump to Live YAML Generator';
+            jumpRow.appendChild(jumpBtn);
+
+            box.append(list, jumpRow);
+
+            codeEl.textContent = lang === 'zh'
+                ? `# Clash Verge Rev 导入步骤\n1. 在下方转换器粘贴你的 vless:// 链接，点击「下载 .yaml 文件」保存为 kuaitun.yaml\n2. 打开 Clash Verge Rev → 左侧「订阅」→ 右上角「新建」\n3. 类型从 Remote 切换为 Local，名称填 kuaitun，选中刚下载的 kuaitun.yaml 保存\n4. 单击激活 kuaitun 卡片 → 左侧「代理」→ 顶部选「规则」→ 展开 PROXY 选中 kuaitun 测速\n5. 左侧「首页 / 设置」打开「系统代理」开关，浏览器按 Ctrl + F5 强刷验证\n\n# 注意：不要同时开启命令行 kt 和 Clash Verge 的系统代理！`
+                : `# Clash Verge Rev 5-Step Import\n1. Paste your vless:// URI in the generator below and click "Download .yaml"\n2. Open Clash Verge Rev → Profiles → New\n3. Switch Type from Remote to Local, name it kuaitun, pick kuaitun.yaml, and Save\n4. Click the kuaitun card to activate → Proxies → Rule → expand PROXY & select kuaitun\n5. Turn ON "System Proxy" under Home/Settings and hard-refresh your browser (Ctrl+F5)\n\n# Note: Do NOT run CLI kt and Clash Verge System Proxy at the same time!`;
+        }
+    }
+
+    // Sanitize pasted URI (strips quotes, whitespace, invisible chars, or leading "kt ")
+    function cleanRawUri(raw) {
+        let s = String(raw || '').replace(/[\u200B-\u200D\uFEFF\r\n]/g, '').trim();
+        s = s.replace(/^kt\s+/i, '').trim();
+        s = s.replace(/^["'`]+|["'`]+$/g, '').trim();
+        return s;
+    }
+
+    // VLESS -> Clash Verge Rev YAML Generator (100% client-side)
+    function parseVlessUri(raw) {
+        const cleaned = cleanRawUri(raw);
+        if (!cleaned) return { empty: true };
+        if (!cleaned.toLowerCase().startsWith('vless://')) {
+            return { error: lang === 'zh' ? '链接必须以 vless:// 开头' : 'URI must start with vless://' };
+        }
+        let u;
+        try {
+            u = new URL('https://' + cleaned.slice(8));
+        } catch {
+            return { error: lang === 'zh' ? 'vless:// 链接格式不合法，请检查是否完整复制' : 'Malformed vless:// URI. Please verify you copied the full line.' };
+        }
+
+        const uuid = decodeURIComponent(u.username || '').trim();
+        const server = (u.hostname || '').replace(/^\[|\]$/g, '').trim();
+        const port = u.port ? Number(u.port) : 443;
+        const q = u.searchParams;
+        const security = (q.get('security') || 'reality').trim().toLowerCase();
+        const sni = (q.get('sni') || 'www.microsoft.com').trim();
+        const pbk = (q.get('pbk') || '').trim();
+        const sid = (q.get('sid') || '').trim();
+        const fp = (q.get('fp') || 'chrome').trim();
+        const flow = (q.get('flow') || 'xtls-rprx-vision').trim();
+        const network = (q.get('type') || 'tcp').trim().toLowerCase();
+        const tag = u.hash ? decodeURIComponent(u.hash.slice(1)).trim() : '';
+
+        if (!uuid || !server) {
+            return { error: lang === 'zh' ? '缺少 UUID 或服务器地址' : 'Missing UUID or server host in URI.' };
+        }
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+            return { error: lang === 'zh' ? '端口号无效（必须在 1 ~ 65535 之间）' : 'Invalid port number (must be 1–65535).' };
+        }
+
+        const warnings = [];
+        if (security !== 'reality') {
+            warnings.push(lang === 'zh' ? `协议安全类型为 ${security}（本模板专为 REALITY 设计）` : `security=${security} (template targets REALITY)`);
+        }
+        if (!pbk) warnings.push(lang === 'zh' ? '缺少 pbk (public-key)' : 'missing pbk (public-key)');
+        if (!sid) warnings.push(lang === 'zh' ? '缺少 sid (short-id)' : 'missing sid (short-id)');
+
+        return {
+            cleaned,
+            uuid,
+            server,
+            isIpv6: server.includes(':'),
+            port,
+            security,
+            sni,
+            pbk: pbk || '<YOUR_PUBLIC_KEY>',
+            sid: sid || '<YOUR_SHORT_ID>',
+            fp,
+            flow,
+            network,
+            tag,
+            warnings
+        };
+    }
+
+    function getEffectiveNodeName(parsed) {
+        const manual = document.getElementById('proxyNameInput').value.trim();
+        return manual || (parsed && parsed.tag) || 'kuaitun';
+    }
+
+    function buildClashYaml(parsed) {
+        const nodeName = getEffectiveNodeName(parsed);
+        const mixedPortRaw = Number(document.getElementById('mixedPortInput').value);
+        const mixedPort = Number.isInteger(mixedPortRaw) && mixedPortRaw >= 1024 && mixedPortRaw <= 65535 ? mixedPortRaw : 7897;
+        const useMlkem = document.getElementById('optMlkem').checked;
+        const blockQuic = document.getElementById('optBlockQuic').checked;
+        const lockGoogle = document.getElementById('optLockGoogle').checked;
+        const disableIpv6 = document.getElementById('optDisableIpv6').checked;
+
+        const q = (s) => JSON.stringify(String(s));
+        const serverVal = parsed.isIpv6 ? q(parsed.server) : parsed.server;
+
+        const lines = [
+            `mixed-port: ${mixedPort}`,
+            `allow-lan: false`,
+            `mode: rule`,
+            `log-level: info`,
+            `ipv6: ${disableIpv6 ? 'false' : 'true'}`,
+            ``,
+            `dns:`,
+            `  enable: true`,
+            `  respect-rules: true`,
+            `  enhanced-mode: fake-ip`,
+            `  fake-ip-range: 198.18.0.1/16`,
+            `  default-nameserver:`,
+            `    - 223.5.5.5`,
+            `    - 119.29.29.29`,
+            `  proxy-server-nameserver:`,
+            `    - 223.5.5.5`,
+            `    - 119.29.29.29`,
+            `  direct-nameserver:`,
+            `    - 223.5.5.5`,
+            `    - 119.29.29.29`,
+            `  nameserver:`,
+            `    - https://1.1.1.1/dns-query`,
+            `    - https://8.8.8.8/dns-query`,
+            `  nameserver-policy:`,
+            `    "geosite:cn,private":`,
+            `      - 223.5.5.5`,
+            `      - 119.29.29.29`
+        ];
+
+        if (lockGoogle) {
+            lines.push(
+                `    "+.youtube.com,+.youtu.be,+.ytimg.com,+.googlevideo.com,+.ggpht.com,+.google.com,+.gstatic.com,+.googleapis.com,+.gvt1.com,+.gvt2.com":`,
+                `      - https://1.1.1.1/dns-query`,
+                `      - https://8.8.8.8/dns-query`
+            );
+        }
+
+        lines.push(
+            ``,
+            `proxies:`,
+            `  - name: ${q(nodeName)}`,
+            `    type: vless`,
+            `    server: ${serverVal}`,
+            `    port: ${parsed.port}`,
+            `    uuid: ${q(parsed.uuid)}`,
+            `    network: ${parsed.network}`,
+            `    udp: true`,
+            `    tls: true`,
+            `    flow: ${parsed.flow}`,
+            `    servername: ${q(parsed.sni)}`,
+            `    reality-opts:`,
+            `      public-key: ${q(parsed.pbk)}`,
+            `      short-id: ${q(parsed.sid)}`
+        );
+
+        if (useMlkem) {
+            lines.push(`      support-x25519mlkem768: true`);
+        }
+
+        lines.push(
+            `    client-fingerprint: ${parsed.fp}`,
+            ``,
+            `proxy-groups:`,
+            `  - name: "PROXY"`,
+            `    type: select`,
+            `    proxies:`,
+            `      - ${q(nodeName)}`,
+            `      - DIRECT`,
+            ``,
+            `rules:`
+        );
+
+        if (blockQuic) {
+            lines.push(`  - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT`);
+        }
+
+        lines.push(`  - GEOSITE,private,DIRECT`);
+
+        if (lockGoogle) {
+            lines.push(
+                `  - DOMAIN-SUFFIX,youtube.com,PROXY`,
+                `  - DOMAIN-SUFFIX,youtu.be,PROXY`,
+                `  - DOMAIN-SUFFIX,ytimg.com,PROXY`,
+                `  - DOMAIN-SUFFIX,googlevideo.com,PROXY`,
+                `  - DOMAIN-SUFFIX,ggpht.com,PROXY`,
+                `  - DOMAIN-SUFFIX,google.com,PROXY`,
+                `  - DOMAIN-SUFFIX,gstatic.com,PROXY`,
+                `  - DOMAIN-SUFFIX,googleapis.com,PROXY`,
+                `  - DOMAIN-SUFFIX,gvt1.com,PROXY`,
+                `  - DOMAIN-SUFFIX,gvt2.com,PROXY`,
+                `  - GEOSITE,youtube,PROXY`,
+                `  - GEOSITE,google,PROXY`
+            );
+        }
+
+        lines.push(
+            `  - GEOSITE,geolocation-!cn,PROXY`,
+            `  - GEOSITE,cn,DIRECT`,
+            `  - GEOIP,LAN,DIRECT,no-resolve`,
+            `  - GEOIP,CN,DIRECT,no-resolve`,
+            `  - MATCH,PROXY`
+        );
+
+        return lines.join('\n');
+    }
+
+    function updateConverter() {
+        const raw = document.getElementById('uriInput').value;
+        const parsed = parseVlessUri(raw);
+        lastParsed = parsed;
+        const statusEl = document.getElementById('parseStatus');
+        const outEl = document.getElementById('yamlOutput');
+        const linesChip = document.getElementById('yamlLinesChip');
+
+        const useMlkem = document.getElementById('optMlkem').checked;
+        const blockQuic = document.getElementById('optBlockQuic').checked;
+        document.getElementById('statPq').textContent =
+            `${useMlkem ? 'MLKEM768' : 'Classic'} / ${blockQuic ? 'No-UDP443' : 'QUIC-On'}`;
+
+        if (parsed.empty) {
+            statusEl.className = 'demo-status';
+            statusEl.textContent = lang === 'zh'
+                ? '请在上方粘贴你的 vless:// 链接，或点击「载入示例链接」预览完整 YAML。'
+                : 'Paste your vless:// URI above, or click "Load Sample URI" to preview the full YAML.';
+            document.getElementById('statServer').textContent = '—';
+            document.getElementById('statSni').textContent = '—';
+            document.getElementById('statFpNote').textContent = 'fp: —';
+            outEl.textContent = lang === 'zh'
+                ? '# 等待粘贴 vless:// 链接...'
+                : '# Waiting for a vless:// URI...';
+            linesChip.textContent = '0 lines';
+            return;
+        }
+
+        if (parsed.error) {
+            statusEl.className = 'demo-status err';
+            statusEl.textContent = `❌ ${parsed.error}`;
+            document.getElementById('statServer').textContent = 'Error';
+            document.getElementById('statSni').textContent = '—';
+            outEl.textContent = `# ${parsed.error}`;
+            linesChip.textContent = '0 lines';
+            return;
+        }
+
+        const displayHost = parsed.isIpv6 ? `[${parsed.server}]:${parsed.port}` : `${parsed.server}:${parsed.port}`;
+        document.getElementById('statProto').textContent = `VLESS + ${parsed.security.toUpperCase()}`;
+        document.getElementById('statProtoNote').textContent = parsed.flow;
+        document.getElementById('statServer').textContent = displayHost;
+        document.getElementById('statServerNote').textContent = lang === 'zh' ? '仅本地解析，未上传' : 'Parsed locally only';
+        document.getElementById('statSni').textContent = parsed.sni;
+        document.getElementById('statFpNote').textContent = `fp: ${parsed.fp}`;
+
+        const yaml = buildClashYaml(parsed);
+        outEl.textContent = yaml;
+        linesChip.textContent = `${yaml.split('\n').length} lines`;
+
+        if (parsed.warnings.length) {
+            statusEl.className = 'demo-status warn';
+            statusEl.textContent = lang === 'zh'
+                ? `⚠️ 已生成配置，但检测到：${parsed.warnings.join('、')}，请核对后再导入。`
+                : `⚠️ Generated with warnings (${parsed.warnings.join(', ')}). Check before importing.`;
+        } else if (parsed.cleaned === SAMPLE_URI) {
+            statusEl.className = 'demo-status warn';
+            statusEl.textContent = lang === 'zh'
+                ? '🧪 当前展示的是脱敏示例链接，请替换成你服务器 sudo kt uri 输出的真实链接后再下载。'
+                : '🧪 Currently showing a placeholder sample URI—paste your own sudo kt uri link before downloading.';
+        } else {
+            statusEl.className = 'demo-status ok';
+            statusEl.textContent = lang === 'zh'
+                ? `✅ 解析成功（节点名：${getEffectiveNodeName(parsed)}）！可直接点击右侧「复制 YAML」或「下载 .yaml 文件」导入 Clash Verge Rev。`
+                : `✅ Parsed cleanly (node: ${getEffectiveNodeName(parsed)})! Click "Copy YAML" or "Download .yaml" on the right.`;
+        }
+    }
+
+    function renderCommands() {
+        document.getElementById('clientCmdPre').textContent = lang === 'zh'
+            ? `# 日常使用\nkt                              # 智能分流 + 自动接管系统代理\nkt -g                           # 全局代理模式\nkt --no-proxy                   # 仅开放 SOCKS5(10808) & HTTP(10809)\nkt status                       # 检查内核路径、分流库与已存节点\n\n# 升级本地客户端\ncd kuaitun\ngit fetch --all && git reset --hard origin/main\npip install --upgrade .\n\n# 彻底卸载（先按 Ctrl+C 退出以还原系统代理）\npip uninstall -y kuaitun\n# Windows: Remove-Item -Recurse -Force "$HOME\\.kuaitun"\n# macOS/Linux: rm -rf ~/.kuaitun`
+            : `# Daily usage\nkt                              # Smart routing + auto system proxy\nkt -g                           # Global proxy mode\nkt --no-proxy                   # Expose SOCKS5(10808) & HTTP(10809) only\nkt status                       # Check kernel, geo assets & saved profile\n\n# Upgrade local client\ncd kuaitun\ngit fetch --all && git reset --hard origin/main\npip install --upgrade .\n\n# Clean uninstall (stop with Ctrl+C first to restore OS proxy)\npip uninstall -y kuaitun\n# Windows: Remove-Item -Recurse -Force "$HOME\\.kuaitun"\n# macOS/Linux: rm -rf ~/.kuaitun`;
+
+        document.getElementById('serverCmdPre').textContent = lang === 'zh'
+            ? `# 服务端管理（部署用了 sudo，管理也需加 sudo）\nsudo kt serve --daemon          # 初始化、开启 BBR 并注册开机自启\nsudo kt uri                     # 重新打印 vless:// 分享链接\nsudo kt status                  # 查看 systemd 运行状态与端口\nsudo kt serve --daemon --reset  # 重置 UUID 与密钥（旧链接作废）\nsudo kt stop                    # 停止后台服务\n\n# 升级服务端（保留已有密钥）\ncd ~/kuaitun\ngit fetch --all && git reset --hard origin/main\nbash install.sh && sudo kt serve --daemon\n\n# 彻底卸载服务端\nsudo systemctl disable --now kuaitun\nsudo rm -f /etc/systemd/system/kuaitun.service /usr/local/bin/kuaitun /usr/local/bin/kt\nsudo systemctl daemon-reload && sudo rm -rf /root/.kuaitun ~/kuaitun`
+            : `# Server management (use sudo to read /root/.kuaitun)\nsudo kt serve --daemon          # Init keys, enable BBR & systemd\nsudo kt uri                     # Reprint vless:// share URI\nsudo kt status                  # Check systemd status & active config\nsudo kt serve --daemon --reset  # Regenerate UUID/keys (invalidates old URI)\nsudo kt stop                    # Stop background service\n\n# Upgrade server (keeps existing credentials)\ncd ~/kuaitun\ngit fetch --all && git reset --hard origin/main\nbash install.sh && sudo kt serve --daemon\n\n# Complete server uninstall\nsudo systemctl disable --now kuaitun\nsudo rm -f /etc/systemd/system/kuaitun.service /usr/local/bin/kuaitun /usr/local/bin/kt\nsudo systemctl daemon-reload && sudo rm -rf /root/.kuaitun ~/kuaitun`;
+    }
+
+    // Bindings
+    document.getElementById('scenarioTabs').onclick = (e) => {
+        const btn = e.target.closest('.sc-tab');
+        if (!btn) return;
+        currentTab = btn.dataset.sc;
+        renderWorkflow();
+    };
+
+    document.getElementById('copyCloneHero').onclick = () => copyText('git clone https://github.com/GallantTarry/kuaitun.git');
+    document.getElementById('copyScCode').onclick = () => copyText(document.getElementById('scCode').textContent);
+    document.getElementById('copyClientCmd').onclick = () => copyText(document.getElementById('clientCmdPre').textContent);
+    document.getElementById('copyServerCmd').onclick = () => copyText(document.getElementById('serverCmdPre').textContent);
+
+    ['uriInput', 'proxyNameInput', 'mixedPortInput'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', updateConverter);
+    });
+    ['optMlkem', 'optBlockQuic', 'optLockGoogle', 'optDisableIpv6'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', updateConverter);
+    });
+
+    document.getElementById('pasteUriBtn').onclick = async () => {
+        try {
+            if (!navigator.clipboard || !window.isSecureContext) {
+                throw new Error('no-clipboard');
+            }
+            const text = await navigator.clipboard.readText();
+            if (!text.trim()) {
+                toast(lang === 'zh' ? '剪贴板为空' : 'Clipboard is empty');
+                return;
+            }
+            document.getElementById('uriInput').value = text.trim();
+            updateConverter();
+            toast(lang === 'zh' ? '已粘贴并重新生成 YAML' : 'Pasted and regenerated YAML');
+        } catch {
+            document.getElementById('uriInput').focus();
+            toast(lang === 'zh' ? '请直接在上方输入框按 Ctrl+V 粘贴' : 'Please press Ctrl+V directly in the input box');
+        }
+    };
+
+    document.getElementById('loadSampleBtn').onclick = () => {
+        document.getElementById('uriInput').value = SAMPLE_URI;
+        document.getElementById('proxyNameInput').value = '';
+        updateConverter();
+        toast(lang === 'zh' ? '已载入脱敏示例链接' : 'Sample URI loaded');
+    };
+
+    document.getElementById('clearUriBtn').onclick = () => {
+        document.getElementById('uriInput').value = '';
+        updateConverter();
+    };
+
+    document.getElementById('copyYamlBtn').onclick = () => {
+        const yaml = document.getElementById('yamlOutput').textContent;
+        if (!yaml || yaml.startsWith('#')) {
+            toast(lang === 'zh' ? '请先输入有效的 vless:// 链接' : 'Enter a valid vless:// URI first');
+            return;
+        }
+        const isSample = lastParsed && lastParsed.cleaned === SAMPLE_URI;
+        copyText(
+            yaml,
+            isSample
+                ? (lang === 'zh' ? '已复制示例 YAML（导入前请替换真实服务器与密钥）' : 'Copied sample YAML (replace placeholders before importing)')
+                : null
+        );
+    };
+
+    document.getElementById('downloadYamlBtn').onclick = () => {
+        const yaml = document.getElementById('yamlOutput').textContent;
+        if (!yaml || yaml.startsWith('#')) {
+            toast(lang === 'zh' ? '请先输入有效的 vless:// 链接' : 'Enter a valid vless:// URI first');
+            return;
+        }
+        const safeName = getEffectiveNodeName(lastParsed).replace(/[^a-zA-Z0-9_-]/g, '_') || 'kuaitun';
+        const blob = new Blob([yaml + '\n'], { type: 'text/yaml;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${safeName}.yaml`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        const isSample = lastParsed && lastParsed.cleaned === SAMPLE_URI;
+        toast(
+            isSample
+                ? (lang === 'zh' ? `已下载示例模板 ${safeName}.yaml（请替换真实链接后再导入）` : `Downloaded sample ${safeName}.yaml (replace placeholders first)`)
+                : (lang === 'zh' ? `已下载 ${safeName}.yaml` : `Downloaded ${safeName}.yaml`)
+        );
+    };
+
+    function applyLang(next) {
+        lang = next;
+        document.documentElement.lang = next === 'zh' ? 'zh-CN' : 'en';
+        document.title = i18n[next].pageTitle;
+        document.querySelectorAll('.lang-btn').forEach((b) => b.classList.toggle('active', b.dataset.lang === next));
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+            const k = el.dataset.i18n;
+            if (i18n[next][k]) el.textContent = i18n[next][k];
+        });
+        document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+            const k = el.dataset.i18nHtml;
+            if (i18n[next][k]) el.innerHTML = i18n[next][k];
+        });
+        document.getElementById('proxyNameInput').placeholder = i18n[next].proxyNamePlaceholder;
+        document.getElementById('uriInput').placeholder = i18n[next].uriPlaceholder;
+        renderWorkflow();
+        updateConverter();
+        renderCommands();
+    }
+
+    document.querySelectorAll('.lang-btn').forEach((b) => {
+        b.onclick = () => applyLang(b.dataset.lang);
+    });
+
+    // Initialize with safe placeholder sample URI
+    document.getElementById('uriInput').value = SAMPLE_URI;
+    applyLang(lang);
+</script>
+</body>
+</html>
