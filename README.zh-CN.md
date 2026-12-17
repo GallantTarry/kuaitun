@@ -4,18 +4,18 @@
 
 基于 **[Xray-core](https://github.com/XTLS/Xray-core)**（`VLESS + XTLS-Vision + REALITY`）的极简零依赖命令行隧道工具。
 
-在自己的 Linux 服务器上 **1 条命令部署**，在本地电脑上只需敲 **2 个字母（`kt`）即可连接**。不用买域名，不用申请 SSL 证书，也不用自己手写复杂的 JSON 配置文件。
+**真正开箱即用**：仓库的 `core/` 目录里已经内置了全平台 `Xray-core` 内核和共享智能分流库（`geoip.dat`、`geosite.dat`）。克隆下来直接跑，**无需联网二次下载内核，无需买域名，无需申请证书，也不用手写任何 JSON 配置**。
+
+在你的 Ubuntu 服务器上 **1 条命令部署**，在本地电脑上只需敲 **2 个字母（`kt`）即可连接**。
 
 ---
 
-## 这个工具帮你做了什么？
+## 这个工具包含什么？
 
-平时自己搭代理之所以觉得复杂，是因为要手动下载内核、生成密钥、手写上百行 JSON 配置、设置开机自启，每次上网还要手动开关电脑代理。
-
-`kuaitun` 把服务端和客户端的脏活累活全自动包办了：
-
-- **在你的服务器（Ubuntu / Debian）上**：自动下载 `Xray-core`、自动生成高强度随机密钥、自动开启 Linux BBR 加速、注册后台开机自启，最后吐出一条标准 `vless://...` 链接。
-- **在你的电脑（Windows / macOS / Linux）上**：首次连接自动记住链接，以后每天敲个 `kt` 就能直连，自动开启系统代理并启用**国内外智能分流**（国内网站直连不卡顿），用完按 **`Ctrl + C`** 自动断开并干干净净还原电脑设置。
+- **全平台内核已内置（`core/`）**：直接打包好了 `Linux (x86_64 / ARM64)`、`Windows (x64)`、`macOS (Apple Silicon / Intel)` 五大平台内核，并共用一份 `geoip.dat` 和 `geosite.dat`，离线秒启。
+- **零 Python 第三方依赖**：纯 Python 3.9+ 标准库实现，代码透明轻量。
+- **服务端一把梭**：自动生成随机密钥、开启 Linux BBR 加速、注册 `systemd` 开机自启，并吐出一条标准 `vless://...` 分享链接。
+- **极简日常体验**：本地敲 `kt` 即可直连，自动接管系统代理并开启**国内外智能分流**（国内网站直连不绕路）；用完按 **`Ctrl + C`** 自动断开并无痕还原电脑设置。
 
 ---
 
@@ -23,56 +23,77 @@
 
 只需要准备好两样东西：
 
-1. **一台海外 Linux 服务器（VPS）**：推荐 Ubuntu 20.04+ 或 Debian 11+，拥有公网 IP 和 `sudo` 权限（如 Google Cloud、AWS、Vultr 等）。
-2. **你的个人电脑**：Windows 10/11、macOS 或 Linux，安装了 **Python 3.9 及以上版本**。
-   - **怎么检查有没有装 Python**：打开终端 / PowerShell，输入 `python --version`（macOS / Linux 输入 `python3 --version`），如果显示 `Python 3.x.x` 就没问题。
+1. **一台海外 Ubuntu / Debian 服务器（VPS）**：拥有公网 IP 和 `sudo` 权限（如 Google Cloud、AWS、Vultr、DigitalOcean 等）。
+   - Ubuntu 系统天生自带 Python 3，服务器上不用装任何运行环境。
+2. **你的个人电脑**：Windows 10/11、macOS 或 Linux，已安装 **Git** 和 **Python 3.9 及以上版本**。
+   - 检查 Python：打开 PowerShell / 终端，输入 `python --version`（macOS/Linux 用 `python3 --version`），看到 `Python 3.x.x` 即可。
    - **Windows 小白注意**：如果还没装 Python，去 [python.org](https://www.python.org/downloads/) 下载安装时，**务必勾选安装界面最底部的 `Add python.exe to PATH`**！
 
 ---
 
-## 保姆级分步配置教程
+## 第一部分：在 Ubuntu 服务器上部署（全程约 2 分钟）
 
-### 第一步：在云服务器后台放行 `443` 端口（最关键！）
+假设你手里刚刚拿到一台全新的 Ubuntu 服务器，照着下面 4 步依次操作就行：
 
-`kuaitun` 默认使用 **TCP `443`** 端口通信。在启动服务之前，先去你的云厂商网页控制台放行这个端口，否则本地永远连不上：
+### 第 1 步：去云厂商后台放行 `443` 端口（最关键！）
 
-- **Google Cloud (GCP)**：左侧菜单 → `VPC 网络` → `防火墙` → `创建防火墙规则` → 流量方向选 `入站`，目标选 `网络中的所有实例`（或你的标签），来源 IPv4 范围填 `0.0.0.0/0`，协议和端口勾选 `TCP` 并填 `443` → 保存。
-- **AWS EC2**：安全组（Security Groups）→ 入站规则 → 添加规则 → 类型选 `HTTPS`（端口 `443`），源选 `0.0.0.0/0`。
-- **其他云厂商（Vultr / 阿里云 / 腾讯云等）**：在安全组或防火墙页面放行入站 `TCP 443`。
+`kuaitun` 默认通过 **TCP `443`** 端口通信。动手前，先在云服务器网页控制台放行入站 `TCP 443`，否则本地永远连不上：
+
+- **Google Cloud (GCP)**：左侧菜单 → `VPC 网络` → `防火墙` → `创建防火墙规则` → 流量方向选 `入站`，目标选 `网络中的所有实例`（或你的标签），来源 IPv4 范围填 `0.0.0.0/0`，协议和端口勾选 `TCP` 并填入 `443` → 点击 `创建`。
+- **AWS EC2**：`安全组 (Security Groups)` → `入站规则` → `添加规则` → 类型选 `HTTPS`（端口 `443`），源选 `Anywhere-IPv4 (0.0.0.0/0)` → 保存。
+- **Vultr / DigitalOcean / 阿里云 / 腾讯云等**：在防火墙或安全组里放行入站 `TCP 443`。
 - **如果服务器里开启了 Ubuntu 自带防火墙 UFW**：登录服务器后再补跑一句 `sudo ufw allow 443/tcp`。
 
-> **提示**：如果你的服务器 `443` 端口已经被 Nginx 等网站占用了，可以随便换一个端口（比如 `8443`），只要防火墙放行 `8443`，并在第二步命令末尾加上 `--port 8443` 即可。
+> **443 端口已经被 Nginx 等网站占用了？** 没关系，防火墙随便放行一个其他端口（比如 `8443`），在第 3 步命令末尾加上 `--port 8443` 即可。
 
----
+### 第 2 步：SSH 登录到你的 Ubuntu 服务器
 
-### 第二步：部署你的 Linux 服务器
+打开电脑上的 PowerShell / 终端，用 SSH 连上你的服务器（把 `ubuntu` 和 `你的服务器IP` 换成你自己的）：
 
-用 SSH 登录到你的 Ubuntu / Debian 服务器，依次执行下面 4 行命令：
+```bash
+ssh ubuntu@你的服务器IP
+```
+
+### 第 3 步：拉取仓库并一键启动服务端
+
+登录进 Ubuntu 后，依次复制运行这 4 行命令：
 
 ```bash
 git clone https://github.com/GallantTarry/kuaitun.git
 cd kuaitun
-./install.sh
+bash install.sh
 sudo kt serve --daemon
 ```
 
-脚本会自动完成以下全部工作：
-1. 注册全局命令 `kuaitun` 和短命令 `kt`（服务器无需安装 `pip`）。
-2. 自动下载适配服务器 CPU 的官方 `Xray-core` 内核。
-3. 自动开启 Linux TCP BBR 拥塞控制加速。
-4. 自动生成你的专属 `UUID`、`X25519` 公私钥与 `shortId`。
-5. 注册 `systemd` 后台常驻服务（`kuaitun.service`），崩溃自动重启，服务器重启自动拉起。
-6. 在屏幕上打印出一段以 **`vless://...`** 开头的节点分享链接。
+*（如果精简版 Ubuntu 提示找不到 `git`，先跑一句 `sudo apt update && sudo apt install -y git` 再克隆。）*
 
-**把整条 `vless://...` 链接完整复制保存下来**，第四步会用到。
+执行 `sudo kt serve --daemon` 后，脚本会自动帮你干完所有事：
+1. 直接调用仓库里内置的 `core/linux-amd64/xray`（或 ARM64 内核），无需再下载。
+2. 自动开启 Linux **TCP BBR** 拥塞控制，显著提升跨境网速。
+3. 自动生成你的专属 `UUID`、`X25519` 密钥对和 `shortId`（保存在 `/root/.kuaitun/state/`）。
+4. 注册并启动 `systemd` 后台常驻服务（`kuaitun.service`），24 小时运行，服务器重启也会自动拉起。
+5. 在终端里打印出一条以 **`vless://...`** 开头的连接链接。
 
-> **安全提醒**：请妥善保管这条链接，不要公开分享，拿到链接的人就能通过你的服务器联网。
+### 第 4 步：复制节点链接
+
+把屏幕上打印出来的整条 **`vless://...`** 完整复制下来：
+
+```text
+vless://xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx@你的服务器IP:443?encryption=none&flow=xtls-rprx-vision&security=reality&...#kuaitun
+```
+
+> **保管好这条链接，不要公开泄露**，拿到它的人都能走你的服务器流量。  
+> 复制完就可以关闭 SSH 窗口了，服务已经在 Ubuntu 后台稳稳跑着了（以后忘了链接，随时上服务器敲 `sudo kt uri` 就能重新看）。
 
 ---
 
-### 第三步：在本地电脑上安装 `kuaitun`
+## 第二部分：在本地电脑上连接使用
 
-在你的电脑上打开 **PowerShell / 命令提示符**（Windows）或 **终端**（macOS / Linux），执行：
+回到你自己的 Windows / macOS / Linux 电脑：
+
+### 第 1 步：安装 `kuaitun`
+
+打开 **PowerShell**（Windows）或 **终端**（macOS / Linux），执行：
 
 ```bash
 git clone https://github.com/GallantTarry/kuaitun.git
@@ -80,46 +101,35 @@ cd kuaitun
 pip install .
 ```
 
-*（如果 macOS / Linux 提示找不到 `pip`，改用 `pip3 install .` 或 `python3 -m pip install .`。）*
+*（如果 macOS / Linux 提示没有 `pip`，改用 `pip3 install .` 或 `python3 -m pip install .`。）*
 
-运行下面这句，看到版本号就说明装好了：
+装完后检查一下内置内核和分流库是否就绪：
 
 ```bash
-kt --version
+kt status
 ```
 
-#### 如果国内网络连不上 GitHub：如何手动放好本地 `Xray-core`？
+看到输出末尾显示 **`(geo assets ready)`** 就说明全部就位：
 
-首次运行 `kt` 时，程序会自动去 GitHub 下载 `Xray-core`。如果你当前电脑直连 GitHub 超时或下载失败，只需手动放一次内核文件，以后永远不用再下：
+```text
+[kuaitun] Version  : v1.0.0
+[kuaitun] Data Dir : C:\Users\你的用户名\.kuaitun
+[kuaitun] Xray Bin : ...\core\windows-amd64\xray.exe (geo assets ready)
+```
 
-1. 前往 [XTLS/Xray-core Releases](https://github.com/XTLS/Xray-core/releases) 下载对应你电脑系统的压缩包：
-   - Windows 64 位：`Xray-windows-64.zip`
-   - macOS 苹果芯片（M1/M2/M3/M4）：`Xray-macos-arm64-v8a.zip`
-   - macOS Intel 芯片：`Xray-macos-64.zip`
-   - Linux 64 位：`Xray-linux-64.zip`
-2. 把压缩包里的 **`xray.exe`**（macOS/Linux 为 **`xray`**）、**`geoip.dat`**、**`geosite.dat`** 这 3 个文件解压放到下面这个文件夹（如果没有就自己新建）：
-   - **Windows**：`C:\Users\你的Windows用户名\.kuaitun\bin\`
-   - **macOS / Linux**：`~/.kuaitun/bin/`
-   - *（或者直接丢进你克隆下来的 `kuaitun` 仓库里的 `.bin` 文件夹也行。）*
-3. 输入 `kt status` 检查一下，看到 `Xray Bin : ... (geo assets ready)` 就表示本地内核和智能分流库全部就绪！
+### 第 2 步：首次连接（只需粘贴一次链接）
 
----
-
-### 第四步：连接服务器与日常使用
-
-#### 首次连接（只需输一次链接）
-
-把第二步从服务器复制的 `vless://...` 链接粘贴进来，**注意两端一定要加上英文双引号**：
+把第一部分从服务器复制的 `vless://...` 链接粘贴进来，**注意两端必须加上英文双引号**：
 
 ```bash
 kt "vless://你的UUID@你的服务器IP:443?..."
 ```
 
-> **小白必看**：链接里带有 `&` 符号，在 Windows PowerShell 或终端里如果不加 `"双引号"`，命令会被截断报错！
+> **小白必看**：链接里包含 `&` 符号，在 PowerShell 或终端里如果不加 `"英文双引号"`，命令会被截断报错！
 
-首次连接成功后，`kuaitun` 会把你的服务器配置自动存进本地。
+首次连接成功后，`kuaitun` 会自动把你的节点信息存进本地并立刻连通。
 
-#### 以后每天怎么用？
+### 第 3 步：以后每天怎么用？
 
 以后再也不用翻找那串长链接了，随时打开终端，只敲两个字母回车：
 
@@ -127,92 +137,85 @@ kt "vless://你的UUID@你的服务器IP:443?..."
 kt
 ```
 
-常见三种用法：
-- **日常默认模式（`kt`）**：**智能分流 + 自动接管系统代理**。刷国内网站（B 站、淘宝、微信等）和局域网直接走本地宽带不绕路，访问海外网站自动走你的服务器隧道。
-- **全局模式（`kt -g`）**：**所有流量**强制走你的服务器（适合检查出口 IP，或访问个别没被规则收录的网站）。
-- **纯端口模式（`kt --no-proxy`）**：只在本机开放 `SOCKS5 (127.0.0.1:10808)` 和 `HTTP (127.0.0.1:10809)` 代理端口，不修改系统代理设置。
+三种常用模式：
+- **`kt`** *（日常推荐）*：**智能分流 + 自动接管系统代理**。刷国内网站（B 站、淘宝、微信等）和访问局域网直接走本地宽带不绕路，访问海外网站自动走你的服务器。
+- **`kt -g`**：**全局代理模式**。电脑上**所有流量**全部走你的服务器（适合检查出口 IP，或访问没被规则覆盖的网站）。
+- **`kt --no-proxy`**：只在本机开放 `SOCKS5 (127.0.0.1:10808)` 和 `HTTP (127.0.0.1:10809)` 代理端口，不改电脑系统代理。
 
-#### 怎么确认已经连上了？
+### 第 4 步：验证连通与安全断开
 
-保持 `kt` 窗口开着不要关，再新开一个终端窗口运行：
-
-```bash
-curl -x http://127.0.0.1:10809 https://ip.sb
-```
-
-如果返回的 IP 地址变成了**你海外服务器的 IP**，说明隧道已经彻底打通！
-
-#### 怎么安全断开？
-
-在运行 `kt` 的终端窗口里，直接按键盘上的 **`Ctrl + C`**。
-
-程序会优雅断开隧道，并**自动还原 Windows / macOS 的系统代理设置**，不留任何残留。
+- **验证是否成功**：保持 `kt` 窗口开着别关，新开一个终端窗口运行：
+  ```bash
+  curl -x http://127.0.0.1:10809 https://ip.sb
+  ```
+  如果返回的是**你 Ubuntu 服务器的公网 IP**，说明隧道已经彻底打通！
+- **安全断开**：在运行 `kt` 的终端窗口里直接按 **`Ctrl + C`**。程序会优雅断开并**自动还原 Windows / macOS 的系统代理**，干干净净不留残留。
 
 ---
 
-### 第五步：手机端共用同一台服务器（可选）
+## 第三部分：手机端共用同一台服务器（可选）
 
-因为 `kuaitun` 底层使用的是业内通用的 `VLESS + Vision + REALITY` 协议，服务器生成的那条 `vless://...` 链接可以直接导入各种主流客户端使用：
+因为底层是业内标准的 `VLESS + Vision + REALITY` 协议，服务器生成的那条 `vless://...` 链接可以直接导入各种手机或桌面软件：
 
 - **iOS**：Shadowrocket（小火箭）、Stash、Streisand、FoXray
 - **Android**：v2rayNG、Nekobox、Hiddify
 - **电脑图形界面客户端**：v2rayN、Clash Verge Rev / Mihomo Party
 
-随时在服务器上运行 `sudo kt uri` 即可重新打印分享链接，复制导入即可。
+在服务器上敲 `sudo kt uri` 复制链接，直接从剪贴板导入即可使用。
 
 ---
 
 ## 全部命令速查表
 
-### 本地电脑常用命令
+### 本地电脑（客户端）
 
-| 命令 | 作用说明 |
+| 命令 | 说明 |
 | :--- | :--- |
-| `kt "vless://..."` | 保存节点链接并立即连接（更换服务器时也用这个） |
-| `kt` | 使用已保存节点连接（默认智能分流 + 自动接管系统代理） |
+| `kt "vless://..."` | 保存节点链接并立即连接（更换服务器时也用这一句） |
+| `kt` | 使用已保存节点连接（智能分流 + 自动接管系统代理） |
 | `kt -g` | 全局代理模式连接（所有流量都走服务器） |
-| `kt --no-proxy` | 仅开启本地 SOCKS5 (`10808`) 与 HTTP (`10809`) 端口，不改系统代理 |
-| `kt --socks-port 1080 --http-port 1081` | 自定义本地监听端口 |
-| `kt --xray-path 路径/xray.exe` | 手动指定本地 `Xray-core` 文件路径 |
-| `kt status` | 查看当前版本、内核路径、分流库状态与已存节点 |
+| `kt --no-proxy` | 仅监听本地 SOCKS5 (`10808`) 与 HTTP (`10809`)，不改系统代理 |
+| `kt --socks-port 1080 --http-port 1081` | 自定义本地代理端口 |
+| `kt --xray-path 路径/xray.exe` | 手动指定其他版本的本地 `Xray-core` 文件 |
+| `kt status` | 查看版本号、内置内核路径、分流库状态与已存节点 |
 
-### Linux 服务器管理命令
+### Ubuntu 服务器（服务端）
 
-> 如果部署时用了 `sudo`，管理服务端时也请保持加上 `sudo`，这样读写的是同一份 `/root/.kuaitun` 配置。
+> 如果部署时用了 `sudo`，管理服务端时也请加上 `sudo`，这样读写的是同一份 `/root/.kuaitun` 配置。
 
-| 命令 | 作用说明 |
+| 命令 | 说明 |
 | :--- | :--- |
-| `sudo kt serve --daemon` | 一键初始化、开启 BBR 并启动 `systemd` 后台常驻服务 |
+| `sudo kt serve --daemon` | 一键初始化密钥、开启 BBR 并启动 `systemd` 后台服务 |
 | `sudo kt serve --daemon --port 8443` | 自定义服务端监听端口（默认 `443`） |
 | `sudo kt serve --daemon --sni www.apple.com` | 自定义 REALITY 伪装目标域名（默认 `www.microsoft.com`） |
-| `sudo kt serve --daemon --reset` | 强制重新生成 UUID 与密钥（旧链接会立刻失效） |
-| `sudo kt uri` | 重新打印服务端 `vless://` 分享链接 |
-| `sudo kt status` | 查看后台服务运行状态与当前节点信息 |
+| `sudo kt serve --daemon --reset` | 重新生成 UUID 与密钥（旧链接会立刻失效） |
+| `sudo kt uri` | 重新打印 `vless://...` 分享链接 |
+| `sudo kt status` | 查看 `systemd` 后台运行状态与当前服务端信息 |
 | `sudo kt stop` | 停止后台 `systemd` 服务 |
 
 ---
 
 ## 新手常见问题排查（FAQ）
 
-**1. Windows 安装完 `pip install .` 后，敲 `kt` 提示“无法将 kt 识别为 cmdlet/内部命令”？**
-说明安装 Python 时漏勾了环境变量。重新双击 Python 安装包选 **Modify**，勾上 **Add Python to environment variables**，装完重开一个新终端窗口即可。也可以临时用 `python -m kuaitun` 代替 `kt`。
+**1. Windows 执行完 `pip install .` 后，敲 `kt` 提示“无法识别命令”？**
+说明安装 Python 时漏勾了环境变量。重新双击 Python 安装包 → 点 **Modify** → 勾上 **Add Python to environment variables**，完成后重开一个终端窗口即可。也可以临时用 `python -m kuaitun` 代替 `kt`。
 
-**2. 我直接点了窗口右上角的 `×` 强行关闭，结果现在浏览器所有网页都打不开了！**
-因为强行关窗口导致程序没来得及帮你还原电脑的系统代理。3 秒就能恢复：
-- **最省事的办法**：重新运行一次 `kt`，等 1 秒钟，再按 **`Ctrl + C`** 正常退出，代理会自动还原。
-- **手动恢复（Windows）**：打开 `设置` → `网络和 Internet` → `代理` → `手动设置代理` → 点 `编辑`，把 `使用代理服务器` 关掉并保存。
-- **手动恢复（macOS）**：打开 `系统设置` → `网络` → `Wi-Fi` → `详细信息` → `代理`，关掉 `网页代理 (HTTP)` 和 `安全网页代理 (HTTPS)`。
+**2. 我直接点了窗口右上角的 `×` 强行关掉，现在浏览器打不开任何网页了！**
+强行关闭导致程序没来得及还原系统代理，3 秒就能修好：
+- **最省事**：重新运行一次 `kt`，等 1 秒钟，再按 **`Ctrl + C`** 正常退出，代理会自动还原。
+- **手动（Windows）**：打开 `设置` → `网络和 Internet` → `代理` → `手动设置代理` → 点 `编辑`，把 `使用代理服务器` 关掉并保存。
+- **手动（macOS）**：打开 `系统设置` → `网络` → `Wi-Fi` → `详细信息` → `代理`，关掉 `网页代理 (HTTP)` 和 `安全网页代理 (HTTPS)`。
 
 **3. 终端显示 `Connected` 了，但是网页一直转圈打不开？**
-九成原因是**云服务器防火墙没放行 `443` 端口**（或你自定义的端口）。请回头核对**第一步**，并登录服务器运行 `sudo kt status`，确认 `kuaitun.service` 显示为 `(active)`。
+九成是因为**云服务器防火墙没放行 `443` 端口**（或你自定义的端口）。请回头核对**第一部分第 1 步**，并在 Ubuntu 服务器上敲 `sudo kt status` 确认 `kuaitun.service` 显示为 `(active)`。
 
-**4. 浏览器能上外网了，但终端里的 `git`、`curl`、`npm` 还是连不上？**
-系统代理只管浏览器和大部分桌面软件，命令行工具通常需要单独设置终端代理环境变量：
+**4. 浏览器能上网了，但终端里的 `git`、`curl`、`npm` 还是走不了代理？**
+系统代理主要接管浏览器和大部分桌面软件，命令行工具需要设置终端代理环境变量：
 - **Windows PowerShell**：`$env:HTTP_PROXY="http://127.0.0.1:10809"; $env:HTTPS_PROXY="http://127.0.0.1:10809"`
 - **macOS / Linux**：`export http_proxy=http://127.0.0.1:10809 https_proxy=http://127.0.0.1:10809`
 
-**5. 为什么启动时提示 `falling back to Global Proxy mode`（自动降级为全局模式）？**
-智能分流依赖 `geoip.dat` 和 `geosite.dat` 两个规则文件。请确保你把官方 `Xray-core` 压缩包里的这两个 `.dat` 文件和 `xray` 可执行文件放在了同一个目录下。
+**5. 在 Ubuntu 上运行脚本提示 `Permission denied`（权限不足）？**
+安装时使用 `bash install.sh` 即可（无需提前 `chmod`）；内置的 `xray` 二进制文件会在启动时由程序自动补全可执行权限。
 
 ---
 

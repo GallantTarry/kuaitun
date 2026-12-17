@@ -4,75 +4,96 @@
 
 A minimalist, zero-dependency CLI wrapper around **[Xray-core](https://github.com/XTLS/Xray-core)** (`VLESS + XTLS-Vision + REALITY`).
 
-Deploy a private tunnel on your Linux server with **one command**, and connect from your computer with **two letters (`kt`)**. No hand-written JSON files, no domain name, and no SSL certificate required.
+**Batteries included**: Multi-platform `Xray-core` binaries and shared smart-routing databases (`geoip.dat`, `geosite.dat`) are already bundled inside `core/`. No extra downloads, no hand-written JSON files, no domain name, and no SSL certificate required.
+
+Deploy on your Ubuntu server with **one command**, and connect from your computer with **two letters (`kt`)**.
 
 ---
 
-## What Does This Tool Do?
+## What's Inside
 
-Setting up a modern encrypted tunnel usually requires manually downloading `Xray-core`, generating encryption keys, writing complex JSON files, configuring `systemd`, and manually toggling your computer's proxy settings every time.
-
-`kuaitun` automates the entire lifecycle for both ends:
-
-- **On your server (Ubuntu / Debian)**: Downloads `Xray-core`, generates random keys, enables Linux TCP BBR for better speed, runs it permanently in the background, and gives you a single `vless://...` connection link.
-- **On your computer (Windows / macOS / Linux)**: Saves that link once, starts a local tunnel whenever you type `kt`, automatically enables your OS system proxy + smart routing (local/CN traffic goes direct), and cleanly restores everything when you press `Ctrl+C`.
+- **Bundled Xray-core (`core/`)**: Ready offline for `Linux (x86_64 / ARM64)`, `Windows (x64)`, and `macOS (Apple Silicon / Intel)`, sharing a single copy of `geoip.dat` and `geosite.dat`.
+- **Zero Python Dependencies**: Powered solely by the Python 3.9+ standard library.
+- **One-Command Server Setup**: Automatically generates keys, enables Linux TCP BBR, installs a `systemd` auto-start service, and outputs a standard `vless://...` URI.
+- **Two-Letter Daily Connection**: Type `kt` to connect with smart routing (LAN & CN direct, everything else tunneled) and automatic Windows/macOS system proxy setup; press `Ctrl+C` to disconnect and cleanly restore your OS settings.
 
 ---
 
-## Prerequisites
+## Before You Start
 
-Before you start, make sure you have:
+You only need two things:
 
-1. **A Linux server (VPS)** running Ubuntu 20.04+ or Debian 11+ with a public IP address and `sudo` access (for example: Google Cloud, AWS, Vultr, DigitalOcean, etc.).
-2. **Your personal computer** (Windows 10/11, macOS, or Linux) with **Python 3.9 or newer** installed.
-   - To check if Python is installed, open Terminal / PowerShell and run `python --version` (or `python3 --version`).
-   - **Windows beginners**: Download Python from [python.org](https://www.python.org/downloads/) and make sure to check **"Add python.exe to PATH"** at the bottom of the installer!
+1. **An Ubuntu / Debian server (VPS)** with a public IP address and `sudo` access (e.g., Google Cloud, AWS, Vultr, DigitalOcean, etc.).
+   - Ubuntu comes with Python 3 pre-installed—nothing extra to install on the server.
+2. **Your personal computer** (Windows 10/11, macOS, or Linux) with **Git** and **Python 3.9+** installed.
+   - Check in PowerShell / Terminal: `python --version` (or `python3 --version`).
+   - **Windows beginners**: Download Python from [python.org](https://www.python.org/downloads/) and make sure to check **"Add python.exe to PATH"** at the bottom of the installer before clicking Install.
 
 ---
 
-## Step-by-Step Setup Guide
+## Part 1: Set Up Your Ubuntu Server (Takes ~2 Minutes)
+
+Suppose you just created a fresh Ubuntu server. Follow these 4 steps in order:
 
 ### Step 1: Open Port `443` in Your Cloud Firewall
 
-Your server will listen on **TCP port `443`** by default. Before running anything, allow incoming traffic to `TCP 443` in your cloud provider's web console:
+`kuaitun` listens on **TCP port `443`** by default. Open inbound `TCP 443` in your cloud provider's web console first:
 
-- **Google Cloud (GCP)**: VPC network → Firewall → Create firewall rule → Direction: `Ingress`, Targets: `All instances` (or your tag), Source IPv4 ranges: `0.0.0.0/0`, Protocols and ports: `TCP 443`.
-- **AWS EC2**: Security Groups → Inbound rules → Add rule → Type: `HTTPS` (TCP `443`), Source: `Anywhere-IPv4 (0.0.0.0/0)`.
-- **Vultr / DigitalOcean / Others**: Ensure TCP `443` is not blocked by their cloud firewall.
-- **Ubuntu local firewall (only if you enabled UFW)**: Run `sudo ufw allow 443/tcp` on the server.
+- **Google Cloud (GCP)**: `VPC network` → `Firewall` → `Create firewall rule` → Direction: `Ingress`, Targets: `All instances in the network` (or your tag), Source IPv4 ranges: `0.0.0.0/0`, Protocols and ports: check `TCP` and enter `443` → `Create`.
+- **AWS EC2**: `Security Groups` → `Inbound rules` → `Add rule` → Type: `HTTPS` (Port `443`), Source: `Anywhere-IPv4 (0.0.0.0/0)` → `Save`.
+- **Vultr / DigitalOcean / Others**: Allow inbound `TCP 443` in the firewall / security group panel.
+- **If you enabled Ubuntu's local firewall (`ufw`)**: Also run `sudo ufw allow 443/tcp` on the server.
 
-> **Tip**: If port `443` is already used by Nginx or another web server on your VPS, you can pick any other port (e.g., `8443`)—just open that port in the firewall and pass `--port 8443` in Step 2.
+> **Port 443 already in use?** (e.g., by Nginx or Caddy) Just open another port like `8443` in the firewall, and add `--port 8443` in Step 3 below.
 
----
+### Step 2: Log Into Your Ubuntu Server
 
-### Step 2: Set Up Your Linux Server
+Open PowerShell / Terminal on your computer and SSH into your server (replace `ubuntu` and `YOUR_SERVER_IP` with your own username and IP):
 
-Log into your Linux server via SSH, then run these 4 commands:
+```bash
+ssh ubuntu@YOUR_SERVER_IP
+```
+
+### Step 3: Clone & Start the Server
+
+Run these 4 commands on your Ubuntu server:
 
 ```bash
 git clone https://github.com/GallantTarry/kuaitun.git
 cd kuaitun
-./install.sh
+bash install.sh
 sudo kt serve --daemon
 ```
 
-What happens automatically:
-1. Installs the global `kuaitun` and `kt` commands (no `pip` required).
-2. Downloads the official `Xray-core` binary for your server's CPU architecture.
-3. Enables Linux BBR congestion control.
-4. Generates your private `UUID`, `X25519` key pair, and `shortId`.
-5. Registers and starts a `systemd` background service (`kuaitun.service`) that auto-starts on reboot.
-6. Prints your **Share URI** starting with `vless://...`.
+*(If `git` is not installed on a minimal Ubuntu image, install it first with `sudo apt update && sudo apt install -y git`.)*
 
-**Copy the entire `vless://...` line**—you will need it in Step 4.
+What `sudo kt serve --daemon` does automatically:
+1. Picks the bundled `core/linux-amd64/xray` (or `linux-arm64`) binary directly—no extra download needed.
+2. Enables Linux **TCP BBR** congestion control for faster cross-border speeds.
+3. Generates your private `UUID`, `X25519` key pair, and `shortId` (saved under `/root/.kuaitun/state/`).
+4. Registers and starts `kuaitun.service` in `systemd` so it runs 24/7 in the background and auto-starts after reboots.
+5. Prints a share link starting with **`vless://...`**.
 
-> **Keep this link private!** Anyone with this URI can route traffic through your server.
+### Step 4: Copy Your Connection Link
+
+Look at the terminal output and **copy the entire `vless://...` line**:
+
+```text
+vless://xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx@YOUR_SERVER_IP:443?encryption=none&flow=xtls-rprx-vision&security=reality&...#kuaitun
+```
+
+> **Keep this link secret.** Anyone who has it can route traffic through your server.  
+> You can now close the SSH session—the server stays running in the background. (Need the link again later? Run `sudo kt uri` on the server.)
 
 ---
 
-### Step 3: Install on Your Local Computer
+## Part 2: Connect From Your Local Computer
 
-Open **PowerShell / Command Prompt** (Windows) or **Terminal** (macOS / Linux):
+Back on your own Windows / macOS / Linux computer:
+
+### Step 1: Install `kuaitun`
+
+Open **PowerShell** (Windows) or **Terminal** (macOS / Linux) and run:
 
 ```bash
 git clone https://github.com/GallantTarry/kuaitun.git
@@ -80,144 +101,121 @@ cd kuaitun
 pip install .
 ```
 
-*(If `pip` is not found on macOS/Linux, try `pip3 install .` or `python3 -m pip install .`.)*
+*(If `pip` is not found on macOS/Linux, use `pip3 install .` or `python3 -m pip install .`.)*
 
-Verify that installation succeeded:
-
-```bash
-kt --version
-```
-
-#### Optional: Manual / Offline `Xray-core` Setup (If GitHub Is Slow or Blocked)
-
-When you run `kt` for the first time, it tries to download `Xray-core` from GitHub automatically. If your local network cannot reach GitHub directly, simply place `Xray-core` locally once:
-
-1. Download the matching zip from [XTLS/Xray-core Releases](https://github.com/XTLS/Xray-core/releases):
-   - Windows 64-bit: `Xray-windows-64.zip`
-   - macOS Apple Silicon (M1/M2/M3/M4): `Xray-macos-arm64-v8a.zip`
-   - macOS Intel: `Xray-macos-64.zip`
-   - Linux 64-bit: `Xray-linux-64.zip`
-2. Extract **`xray.exe`** (or **`xray`**), **`geoip.dat`**, and **`geosite.dat`** into this folder (create it if it doesn't exist):
-   - **Windows**: `C:\Users\<YourUsername>\.kuaitun\bin\`
-   - **macOS / Linux**: `~/.kuaitun/bin/`
-   - *(Alternatively, put them in `./.bin/` inside the cloned `kuaitun` folder.)*
-3. Check that `kuaitun` detects it:
+Verify that the bundled kernel and smart-routing database are detected:
 
 ```bash
 kt status
 ```
 
-You should see `Xray Bin : ... (geo assets ready)`.
+You should see a line ending with **`(geo assets ready)`**, for example:
 
----
+```text
+[kuaitun] Version  : v1.0.0
+[kuaitun] Data Dir : C:\Users\YourName\.kuaitun
+[kuaitun] Xray Bin : ...\core\windows-amd64\xray.exe (geo assets ready)
+```
 
-### Step 4: Connect and Daily Usage
+### Step 2: First-Time Connection (Paste the Link Once)
 
-#### First-Time Connection (Only Once)
-
-Paste the `vless://...` URI you copied from your server inside **double quotes**:
+Paste the `vless://...` link from Part 1 inside **double quotes**:
 
 ```bash
 kt "vless://your-uuid@your-server-ip:443?..."
 ```
 
-> **Important**: Always wrap the URI in `"double quotes"`! The link contains `&` characters that shells like PowerShell and Bash will misinterpret without quotes.
+> **Important**: Always wrap the link in `"double quotes"`! The link contains `&` symbols that PowerShell and Bash will misinterpret without quotes.
 
-`kuaitun` automatically saves your server profile locally and connects immediately.
+`kuaitun` saves your server profile locally and connects immediately.
 
-#### Everyday Usage
+### Step 3: Everyday Usage
 
-From now on, you never need to paste the link again. Just open a terminal and type:
+From now on, you never need the long link again. Just open any terminal and type:
 
 ```bash
 kt
 ```
 
-- **Default mode (`kt`)**: Smart Routing + Auto System Proxy. Private LAN addresses and mainland China websites/IPs connect directly at full local speed; everything else goes through your server.
-- **Global mode (`kt -g`)**: Sends **all** traffic through your server (useful when testing your server IP or accessing sites not matched by rules).
-- **Local ports only (`kt --no-proxy`)**: Starts local `SOCKS5 (127.0.0.1:10808)` and `HTTP (127.0.0.1:10809)` proxies without touching your OS proxy settings.
+Available modes:
+- **`kt`** *(Recommended default)*: **Smart Routing + Auto System Proxy**. Local network and mainland China sites/IPs connect directly at full speed; all other traffic goes through your server.
+- **`kt -g`**: **Global Proxy Mode**. Routes **all** traffic through your server (useful for testing your server IP or accessing uncategorized sites).
+- **`kt --no-proxy`**: Starts local `SOCKS5 (127.0.0.1:10808)` and `HTTP (127.0.0.1:10809)` ports only without modifying OS system proxy settings.
 
-#### Verify It Works
+### Step 4: Verify & Disconnect Safely
 
-Keep the `kt` window open, open a second terminal, and run:
-
-```bash
-curl -x http://127.0.0.1:10809 https://ip.sb
-```
-
-If it prints your **server's IP address**, the tunnel is working.
-
-#### Disconnect Safely
-
-Press **`Ctrl + C`** in the `kt` terminal window.
-
-`kuaitun` will stop the tunnel and **automatically restore your Windows or macOS system proxy** to its previous state.
+- **Verify**: Keep the `kt` terminal open, open a second terminal, and run:
+  ```bash
+  curl -x http://127.0.0.1:10809 https://ip.sb
+  ```
+  If it prints your **Ubuntu server's IP address**, everything is working.
+- **Disconnect**: Press **`Ctrl + C`** in the `kt` window. `kuaitun` stops the tunnel and **automatically restores** your Windows/macOS system proxy.
 
 ---
 
-### Step 5: Use the Same Server on Your Phone (Optional)
+## Part 3: Use the Same Server on Your Phone (Optional)
 
-Because `kuaitun` uses the standard `VLESS + Vision + REALITY` protocol, your exact same `vless://...` URI works directly in popular mobile and desktop apps:
+Because `kuaitun` uses standard `VLESS + Vision + REALITY`, the exact same `vless://...` link works out of the box in popular mobile and GUI apps:
 
 - **iOS**: Shadowrocket, Stash, Streisand, FoXray
 - **Android**: v2rayNG, Nekobox, Hiddify
 - **Desktop GUI**: v2rayN, Clash Verge Rev / Mihomo Party
 
-Just copy the URI (run `sudo kt uri` on your server anytime to display it again) and import it from clipboard.
+Just copy the URI (`sudo kt uri` on the server) and import from clipboard.
 
 ---
 
 ## Command Reference
 
-### Client Commands (Local Computer)
+### Local Computer (Client)
 
 | Command | Description |
 | :--- | :--- |
-| `kt "vless://..."` | Save a server URI and connect immediately |
-| `kt` | Connect using saved profile (Smart Routing + OS System Proxy) |
-| `kt -g` | Connect in Global Proxy mode (all traffic via server) |
-| `kt --no-proxy` | Expose local SOCKS5 (`10808`) & HTTP (`10809`) without touching OS proxy |
+| `kt "vless://..."` | Save a server URI and connect immediately (also used to switch servers) |
+| `kt` | Connect using saved profile (Smart Routing + Auto System Proxy) |
+| `kt -g` | Connect in Global Proxy mode (route all traffic via server) |
+| `kt --no-proxy` | Expose local SOCKS5 (`10808`) & HTTP (`10809`) without changing OS proxy |
 | `kt --socks-port 1080 --http-port 1081` | Use custom local proxy ports |
-| `kt --xray-path /path/to/xray` | Specify a custom `Xray-core` binary path |
-| `kt status` | Inspect version, Xray binary, geo assets, and saved profile |
+| `kt --xray-path /path/to/xray` | Override the bundled `Xray-core` with a custom binary |
+| `kt status` | Check version, bundled kernel path, geo assets, and saved profile |
 
-### Server Commands (Linux VPS)
+### Ubuntu Server (Server)
 
-> If you deployed the server with `sudo`, also run server management commands with `sudo` so they read the same `/root/.kuaitun` state directory.
+> Because the server is deployed with `sudo`, also run management commands with `sudo` so they read the same `/root/.kuaitun` state directory.
 
 | Command | Description |
 | :--- | :--- |
 | `sudo kt serve --daemon` | Initialize credentials, enable BBR, and start `systemd` service |
-| `sudo kt serve --daemon --port 8443` | Deploy on a custom TCP port instead of `443` |
-| `sudo kt serve --daemon --sni www.apple.com` | Customize the REALITY camouflage target domain |
-| `sudo kt serve --daemon --reset` | Regenerate UUID, X25519 keys, and shortId (invalidates old links) |
-| `sudo kt uri` | Reprint the server share URI |
-| `sudo kt status` | Check `systemd` service status and active server info |
+| `sudo kt serve --daemon --port 8443` | Use a custom TCP port instead of `443` |
+| `sudo kt serve --daemon --sni www.apple.com` | Customize the REALITY camouflage target domain (default: `www.microsoft.com`) |
+| `sudo kt serve --daemon --reset` | Regenerate UUID, X25519 keys, and shortId (invalidates previous links) |
+| `sudo kt uri` | Reprint the `vless://...` share URI |
+| `sudo kt status` | Check `systemd` service status and active server configuration |
 | `sudo kt stop` | Stop the background `systemd` service |
 
 ---
 
 ## Troubleshooting (FAQ)
 
-**1. `kt` is not recognized after running `pip install .` on Windows.**
-Your Python `Scripts` directory is not in the Windows `PATH`. Re-run the Python installer, click **Modify**, and enable **"Add Python to environment variables"**, then open a new terminal. Alternatively, run `python -m kuaitun` directly.
+**1. `kt` is not recognized after `pip install .` on Windows.**
+Python's `Scripts` folder is not in your Windows `PATH`. Re-run the Python installer → click **Modify** → enable **"Add Python to environment variables"**, then open a new terminal. You can also run `python -m kuaitun` as a fallback.
 
-**2. I closed the terminal window with the X button instead of `Ctrl+C`, and now websites won't load!**
-Closing the window abruptly prevented `kuaitun` from restoring your system proxy. Fix it in 3 seconds:
+**2. I closed the terminal using the `×` button instead of `Ctrl+C`, and now websites won't load!**
+Force-closing skipped proxy cleanup. Fix it in 3 seconds:
 - **Fastest way**: Run `kt` again, wait 1 second, then press **`Ctrl + C`** properly.
-- **Manual way (Windows)**: Open **Settings → Network & internet → Proxy → Manual proxy setup → Edit** and toggle **Use a proxy server** to **Off**.
-- **Manual way (macOS)**: Open **System Settings → Network → Wi-Fi → Details → Proxies** and turn off **Web Proxy (HTTP)** and **Secure Web Proxy (HTTPS)**.
+- **Manual (Windows)**: `Settings` → `Network & internet` → `Proxy` → `Manual proxy setup` → `Edit` → turn **Off** `Use a proxy server`.
+- **Manual (macOS)**: `System Settings` → `Network` → `Wi-Fi` → `Details` → `Proxies` → turn off **Web Proxy (HTTP)** and **Secure Web Proxy (HTTPS)**.
 
-**3. It says `Connected`, but web pages time out.**
-90% of the time, TCP port `443` (or your custom `--port`) is blocked by your cloud provider's firewall. Double-check **Step 1**, and run `sudo kt status` on your server to confirm `kuaitun.service` says `(active)`.
+**3. Terminal shows `Connected`, but web pages time out.**
+Almost always caused by port `443` (or your custom `--port`) being blocked by the cloud firewall. Re-check **Part 1, Step 1**, and run `sudo kt status` on your Ubuntu server to make sure `kuaitun.service` says `(active)`.
 
-**4. Terminal commands like `git`, `curl`, or `npm` don't go through the tunnel.**
-Windows/macOS system proxy automatically covers browsers and most desktop apps, while CLI tools often require explicit proxy environment variables:
-- **PowerShell**: `$env:HTTP_PROXY="http://127.0.0.1:10809"; $env:HTTPS_PROXY="http://127.0.0.1:10809"`
-- **Bash / Zsh**: `export http_proxy=http://127.0.0.1:10809 https_proxy=http://127.0.0.1:10809`
+**4. Browser works, but CLI tools (`git`, `curl`, `npm`) don't use the tunnel.**
+OS system proxy covers browsers and most desktop apps, while terminal commands often require proxy environment variables:
+- **Windows PowerShell**: `$env:HTTP_PROXY="http://127.0.0.1:10809"; $env:HTTPS_PROXY="http://127.0.0.1:10809"`
+- **macOS / Linux**: `export http_proxy=http://127.0.0.1:10809 https_proxy=http://127.0.0.1:10809`
 
-**5. Why did it fall back to Global Proxy mode?**
-Smart routing requires `geoip.dat` and `geosite.dat` to sit in the same folder as your `xray` binary. Make sure you extracted the entire official `Xray-core` zip rather than just the single executable.
+**5. `Permission denied` when running `install.sh` or `xray` on Ubuntu.**
+Run `bash install.sh` instead of `./install.sh`. `kuaitun` automatically adds execute permission (`chmod +x`) to the bundled `xray` binary on startup.
 
 ---
 
