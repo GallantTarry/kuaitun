@@ -617,16 +617,16 @@ def build_client_config(
 
     if smart_routing:
         cfg["routing"] = {
-            "domainStrategy": "IPIfNonMatch",
+            "domainStrategy": "AsIs",
             "rules": [
                 {
                     "type": "field",
-                    "ip": ["geoip:private", "geoip:cn"],
+                    "domain": ["geosite:private", "geosite:cn"],
                     "outboundTag": "direct",
                 },
                 {
                     "type": "field",
-                    "domain": ["geosite:private", "geosite:cn"],
+                    "ip": ["geoip:private", "geoip:cn"],
                     "outboundTag": "direct",
                 },
             ],
