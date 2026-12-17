@@ -616,17 +616,35 @@ def build_client_config(
     }
 
     if smart_routing:
+        # Use AsIs so polluted local DNS never feeds fake IPs into geoip rules.
+        # Match private LAN first, then lock non-CN services (Google, Gemini, GitHub, etc.)
+        # to proxy BEFORE geosite:cn so @cn edge entries cannot hijack foreign domains.
         cfg["routing"] = {
             "domainStrategy": "AsIs",
             "rules": [
                 {
                     "type": "field",
-                    "domain": ["geosite:private", "geosite:cn"],
+                    "domain": ["geosite:private"],
                     "outboundTag": "direct",
                 },
                 {
                     "type": "field",
-                    "ip": ["geoip:private", "geoip:cn"],
+                    "ip": ["geoip:private"],
+                    "outboundTag": "direct",
+                },
+                {
+                    "type": "field",
+                    "domain": ["geosite:geolocation-!cn"],
+                    "outboundTag": "proxy",
+                },
+                {
+                    "type": "field",
+                    "domain": ["geosite:cn"],
+                    "outboundTag": "direct",
+                },
+                {
+                    "type": "field",
+                    "ip": ["geoip:cn"],
                     "outboundTag": "direct",
                 },
             ],
@@ -689,6 +707,7 @@ def cmd_uri(_: argparse.Namespace) -> None:
 
 def cmd_status(_: argparse.Namespace) -> None:
     print(f"[kuaitun] Version  : v{__version__}")
+    print(f"[kuaitun] Script   : {Path(__file__).resolve()}")
     print(f"[kuaitun] Data Dir : {DATA_DIR}")
     found = find_local_xray()
     if found:
