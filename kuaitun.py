@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """
-kuaitun - VLESS + Vision + REALITY 一体化隧道工具（服务端 / 客户端合一）
-零第三方依赖，支持 Linux / Windows / macOS
+kuaitun - Minimalist all-in-one VLESS + Vision + REALITY tunnel CLI.
+Zero third-party dependencies | Linux / Windows / macOS | Powered by Xray-core.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import re
 import secrets
+import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -19,9 +22,29 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent
-BIN_DIR = BASE_DIR / ".bin"
-STATE_DIR = BASE_DIR / ".state"
+__version__ = "1.0.0"
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+
+def resolve_data_dir() -> Path:
+    """
+    Resolve runtime data directory:
+    1. KUAITUN_HOME environment variable if set.
+    2. Local repo directory if a legacy .state folder already exists there.
+    3. Default user home directory (~/.kuaitun).
+    """
+    env_home = os.environ.get("KUAITUN_HOME")
+    if env_home:
+        return Path(env_home).expanduser().resolve()
+    if (SCRIPT_DIR / ".state").exists():
+        return SCRIPT_DIR
+    return Path.home() / ".kuaitun"
+
+
+DATA_DIR = resolve_data_dir()
+STATE_DIR = DATA_DIR / ".state" if DATA_DIR == SCRIPT_DIR else DATA_DIR / "state"
+BIN_DIR = DATA_DIR / ".bin" if DATA_DIR == SCRIPT_DIR else DATA_DIR / "bin"
 
 SERVER_CRED_FILE = STATE_DIR / "server_credentials.json"
 SERVER_CFG_FILE = STATE_DIR / "server_config.json"
@@ -37,51 +60,92 @@ ASSET_MAP = {
     ("Linux", "arm64"): "Xray-linux-arm64-v8a.zip",
     ("Windows", "amd64"): "Xray-windows-64.zip",
     ("Windows", "x86_64"): "Xray-windows-64.zip",
+    ("Windows", "arm64"): "Xray-windows-arm64-v8a.zip",
     ("Darwin", "arm64"): "Xray-macos-arm64-v8a.zip",
     ("Darwin", "x86_64"): "Xray-macos-64.zip",
 }
 
+SUBCOMMANDS = {"serve", "connect", "uri", "status", "stop"}
+
 
 def http_get_bytes(url: str, timeout: int = 30) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "kuaitun/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": f"kuaitun/{__version__}"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read()
 
 
-def run_cmd(cmd: list[str], capture: bool = True, check: bool = True) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(cmd, text=True, capture_output=capture, check=check)
+def run_cmd(
+    cmd: list[str],
+    capture: bool = True,
+    check: bool = True,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, text=True, capture_output=capture, check=check, env=env)
 
 
-def ensure_xray(custom_path: str | None = None) -> Path:
-    """检查并按需下载当前平台对应的 Xray-core 二进制文件"""
+def xray_env(xray_bin: Path) -> dict[str, str]:
+    """Ensure Xray-core loads geoip.dat and geosite.dat from its own directory."""
+    env = os.environ.copy()
+    env.setdefault("XRAY_LOCATION_ASSET", str(xray_bin.parent))
+    return env
+
+
+def has_geo_assets(xray_bin: Path) -> bool:
+    asset_dir = Path(os.environ.get("XRAY_LOCATION_ASSET", str(xray_bin.parent)))
+    return (asset_dir / "geoip.dat").exists() and (asset_dir / "geosite.dat").exists()
+
+
+def find_local_xray(custom_path: str | None = None) -> Path | None:
+    """Locate an existing local Xray-core binary in priority order."""
     if custom_path:
         p = Path(custom_path).expanduser().resolve()
         if not p.exists():
-            sys.exit(f"[kuaitun] 指定的 xray 路径不存在: {p}")
+            sys.exit(f"[kuaitun] Specified Xray binary not found: {p}")
         return p
+
+    exe_name = "xray.exe" if platform.system() == "Windows" else "xray"
+    candidates = [
+        SCRIPT_DIR / ".bin" / exe_name,
+        BIN_DIR / exe_name,
+        DATA_DIR / ".bin" / exe_name,
+    ]
+    for path in candidates:
+        if path.exists():
+            return path
+
+    in_path = shutil.which("xray")
+    if in_path:
+        return Path(in_path).resolve()
+
+    return None
+
+
+def ensure_xray(custom_path: str | None = None) -> Path:
+    """Use a local Xray-core binary if available; otherwise download the latest release."""
+    found = find_local_xray(custom_path)
+    if found:
+        return found
 
     system = platform.system()
     machine = platform.machine().lower()
     exe_name = "xray.exe" if system == "Windows" else "xray"
-    xray_bin = BIN_DIR / exe_name
-
-    if xray_bin.exists():
-        return xray_bin
-
     asset = ASSET_MAP.get((system, machine))
     if not asset:
-        sys.exit(f"[kuaitun] 暂未适配该平台架构: {system} / {machine}")
+        sys.exit(f"[kuaitun] Unsupported platform/architecture: {system} / {machine}")
 
     BIN_DIR.mkdir(parents=True, exist_ok=True)
+    xray_bin = BIN_DIR / exe_name
     zip_path = BIN_DIR / asset
     url = f"{XRAY_RELEASE_BASE}/{asset}"
-    print(f"[kuaitun] 正在下载内核 {asset} ...")
+
+    print(f"[kuaitun] Local Xray-core not found. Downloading {asset} ...")
     try:
         zip_path.write_bytes(http_get_bytes(url, timeout=60))
     except Exception as e:
         sys.exit(
-            f"[kuaitun] 下载 Xray-core 失败: {e}\n"
-            f"提示: 若当前网络访问 GitHub 受限，可手动下载 {asset} 解压到 {BIN_DIR}，或通过 --xray-path 指定。"
+            f"[kuaitun] Failed to download Xray-core: {e}\n"
+            f"Hint: If GitHub is unreachable, manually download {asset}, extract it to "
+            f"{BIN_DIR}, or pass --xray-path."
         )
 
     with zipfile.ZipFile(zip_path, "r") as zf:
@@ -91,16 +155,16 @@ def ensure_xray(custom_path: str | None = None) -> Path:
     if system != "Windows":
         xray_bin.chmod(xray_bin.stat().st_mode | stat.S_IEXEC)
 
-    print(f"[kuaitun] 内核就绪: {xray_bin}")
+    print(f"[kuaitun] Xray-core ready: {xray_bin}")
     return xray_bin
 
 
 def parse_x25519(output: str) -> tuple[str, str]:
-    """兼容 Xray 新旧版本的 x25519 输出字段"""
+    """Parse X25519 key pair across both legacy and modern Xray-core output formats."""
     priv = re.search(r"Private\s*key:\s*(\S+)", output, re.IGNORECASE)
     pub = re.search(r"(?:Public\s*key|Password)(?:\s*\([^)]*\))?:\s*(\S+)", output, re.IGNORECASE)
     if not priv or not pub:
-        sys.exit(f"[kuaitun] 无法解析 x25519 输出:\n{output}")
+        sys.exit(f"[kuaitun] Failed to parse x25519 output:\n{output}")
     return priv.group(1), pub.group(1)
 
 
@@ -112,7 +176,7 @@ def detect_public_ip() -> str:
                 return ip
         except Exception:
             continue
-    sys.exit("[kuaitun] 自动检测公网 IP 失败，请使用 --host 手动指定服务器公网 IP。")
+    sys.exit("[kuaitun] Failed to detect public IP automatically. Pass --host <SERVER_IP> manually.")
 
 
 def enable_bbr() -> None:
@@ -133,9 +197,9 @@ def enable_bbr() -> None:
             with sysctl_conf.open("a", encoding="utf-8") as f:
                 f.write("\n" + "\n".join(lines) + "\n")
             run_cmd(["sysctl", "-p"])
-            print("[kuaitun] 已开启 Linux BBR 拥塞控制")
+            print("[kuaitun] Enabled Linux TCP BBR congestion control.")
     except Exception as e:
-        print(f"[kuaitun] 开启 BBR 跳过（通常需要 sudo 权限）: {e}")
+        print(f"[kuaitun] Skipped enabling BBR (usually requires sudo): {e}")
 
 
 def load_or_create_credentials(
@@ -168,7 +232,7 @@ def load_or_create_credentials(
     SERVER_CRED_FILE.write_text(json.dumps(cred, indent=2), encoding="utf-8")
     if platform.system() != "Windows":
         SERVER_CRED_FILE.chmod(0o600)
-    print(f"[kuaitun] 已生成新凭据并保存到 {SERVER_CRED_FILE}")
+    print(f"[kuaitun] Generated new server credentials -> {SERVER_CRED_FILE}")
     return cred
 
 
@@ -191,17 +255,19 @@ def build_vless_uri(cred: dict, tag: str = "kuaitun") -> str:
 def print_share_info(cred: dict) -> None:
     uri = build_vless_uri(cred)
     print("\n" + "=" * 72)
-    print("kuaitun 节点链接（手机端 Shadowrocket / Stash 可直接导入）：")
+    print("kuaitun Share URI (compatible with Shadowrocket / Stash / v2rayN / v2rayNG):")
     print(uri)
     print("=" * 72)
-    print("\n本地电脑首次连接命令：")
-    print(f'  kuaitun connect --uri "{uri}" --sys-proxy')
-    print("（首次连接后会自动记住凭据，以后直接运行 kuaitun connect --sys-proxy 即可）\n")
+    print("\nFirst-time connection on your local computer:")
+    print(f'  kt "{uri}"')
+    print("\nDaily usage afterward (auto system proxy + smart routing):")
+    print("  kt           # Smart routing (CN/LAN direct)")
+    print("  kt -g        # Global proxy mode\n")
 
 
 def install_systemd_service(xray_bin: Path, cfg_path: Path) -> None:
     if platform.system() != "Linux":
-        sys.exit("[kuaitun] --daemon 仅支持 Linux systemd 环境")
+        sys.exit("[kuaitun] --daemon is only supported on Linux systemd environments.")
     unit = f"""[Unit]
 Description=kuaitun Tunnel Service (Xray VLESS REALITY)
 After=network-online.target
@@ -209,6 +275,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+Environment=XRAY_LOCATION_ASSET={xray_bin.parent}
 ExecStart={xray_bin} run -c {cfg_path}
 Restart=always
 RestartSec=3
@@ -222,7 +289,7 @@ WantedBy=multi-user.target
     run_cmd(["systemctl", "daemon-reload"], capture=False)
     run_cmd(["systemctl", "enable", "--now", SERVICE_NAME], capture=False)
     run_cmd(["systemctl", "restart", SERVICE_NAME], capture=False)
-    print(f"[kuaitun] systemd 守护服务 {SERVICE_NAME}.service 已启动并设为开机自启")
+    print(f"[kuaitun] systemd service {SERVICE_NAME}.service is active and enabled on boot.")
 
 
 def cmd_serve(args: argparse.Namespace) -> None:
@@ -265,53 +332,65 @@ def cmd_serve(args: argparse.Namespace) -> None:
     }
 
     SERVER_CFG_FILE.write_text(json.dumps(server_cfg, indent=2), encoding="utf-8")
-    run_cmd([str(xray_bin), "run", "-test", "-c", str(SERVER_CFG_FILE)], capture=False)
+    env = xray_env(xray_bin)
+    run_cmd([str(xray_bin), "run", "-test", "-c", str(SERVER_CFG_FILE)], capture=False, env=env)
 
     if args.daemon:
         install_systemd_service(xray_bin, SERVER_CFG_FILE)
         print_share_info(cred)
     else:
         print_share_info(cred)
-        print(f"[kuaitun] 前台运行中，监听 TCP {cred['port']}（按 Ctrl+C 停止）...")
+        print(f"[kuaitun] Server running in foreground on TCP {cred['port']} (press Ctrl+C to stop)...")
         try:
-            subprocess.run([str(xray_bin), "run", "-c", str(SERVER_CFG_FILE)])
+            subprocess.run([str(xray_bin), "run", "-c", str(SERVER_CFG_FILE)], env=env)
         except KeyboardInterrupt:
-            print("\n[kuaitun] 服务端已停止")
+            print("\n[kuaitun] Server stopped.")
 
 
-class WindowsSystemProxy:
-    """在 Windows 下自动设置并在退出时还原系统 HTTP 代理"""
+class SystemProxy:
+    """Context manager to configure and cleanly restore OS system proxy on Windows and macOS."""
 
-    REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+    WIN_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
 
-    def __init__(self, enabled: bool, proxy_addr: str) -> None:
-        self.enabled = enabled and platform.system() == "Windows"
-        self.proxy_addr = proxy_addr
-        self.prev_enable: int | None = None
-        self.prev_server: str | None = None
+    def __init__(self, enabled: bool, host: str, port: int) -> None:
+        self.enabled = enabled
+        self.host = host
+        self.port = port
+        self.proxy_addr = f"{host}:{port}"
+        self.system = platform.system()
         self.active = False
 
-    def _notify(self) -> None:
+        # Saved Windows registry state
+        self._win_prev_enable: int = 0
+        self._win_prev_server: str = ""
+        self._win_prev_override: str | None = None
+
+        # Saved macOS network service proxy state: {service: {"web": (...), "secure": (...)}}
+        self._mac_prev: dict[str, dict[str, tuple[bool, str, str]]] = {}
+
+    def _win_notify(self) -> None:
         import ctypes
 
         wininet = ctypes.windll.wininet
         wininet.InternetSetOptionW(0, 39, 0, 0)  # INTERNET_OPTION_SETTINGS_CHANGED
         wininet.InternetSetOptionW(0, 37, 0, 0)  # INTERNET_OPTION_REFRESH
 
-    def __enter__(self) -> "WindowsSystemProxy":
-        if not self.enabled:
-            return self
+    def _enter_windows(self) -> None:
         import winreg
 
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.REG_PATH, 0, winreg.KEY_ALL_ACCESS) as key:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.WIN_REG_PATH, 0, winreg.KEY_ALL_ACCESS) as key:
             try:
-                self.prev_enable = winreg.QueryValueEx(key, "ProxyEnable")[0]
+                self._win_prev_enable = int(winreg.QueryValueEx(key, "ProxyEnable")[0])
             except FileNotFoundError:
-                self.prev_enable = 0
+                self._win_prev_enable = 0
             try:
-                self.prev_server = winreg.QueryValueEx(key, "ProxyServer")[0]
+                self._win_prev_server = str(winreg.QueryValueEx(key, "ProxyServer")[0])
             except FileNotFoundError:
-                self.prev_server = ""
+                self._win_prev_server = ""
+            try:
+                self._win_prev_override = str(winreg.QueryValueEx(key, "ProxyOverride")[0])
+            except FileNotFoundError:
+                self._win_prev_override = None
 
             winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, 1)
             winreg.SetValueEx(key, "ProxyServer", 0, winreg.REG_SZ, self.proxy_addr)
@@ -322,28 +401,104 @@ class WindowsSystemProxy:
                 winreg.REG_SZ,
                 "localhost;127.*;10.*;172.16.*;192.168.*;<local>",
             )
-        self._notify()
+        self._win_notify()
         self.active = True
-        print(f"[kuaitun] 已接管 Windows 系统代理 -> {self.proxy_addr}")
+        print(f"[kuaitun] Windows system proxy enabled -> {self.proxy_addr}")
+
+    def _exit_windows(self) -> None:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.WIN_REG_PATH, 0, winreg.KEY_ALL_ACCESS) as key:
+            winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, self._win_prev_enable)
+            winreg.SetValueEx(key, "ProxyServer", 0, winreg.REG_SZ, self._win_prev_server)
+            if self._win_prev_override is not None:
+                winreg.SetValueEx(key, "ProxyOverride", 0, winreg.REG_SZ, self._win_prev_override)
+        self._win_notify()
+        print("[kuaitun] Windows system proxy restored.")
+
+    @staticmethod
+    def _mac_parse_proxy(out: str) -> tuple[bool, str, str]:
+        enabled = bool(re.search(r"^Enabled:\s*Yes", out, re.MULTILINE))
+        srv_m = re.search(r"^Server:\s*(.*)$", out, re.MULTILINE)
+        port_m = re.search(r"^Port:\s*(.*)$", out, re.MULTILINE)
+        return enabled, (srv_m.group(1).strip() if srv_m else ""), (port_m.group(1).strip() if port_m else "0")
+
+    def _mac_active_services(self) -> list[str]:
+        res = run_cmd(["networksetup", "-listallnetworkservices"], check=False)
+        if res.returncode != 0:
+            return []
+        services = [
+            line.strip()
+            for line in res.stdout.splitlines()[1:]
+            if line.strip() and not line.startswith("*")
+        ]
+        active: list[str] = []
+        for svc in services:
+            info = run_cmd(["networksetup", "-getinfo", svc], check=False).stdout
+            if re.search(r"^IP address:\s*\d+\.\d+\.\d+\.\d+", info, re.MULTILINE):
+                active.append(svc)
+        if not active and "Wi-Fi" in services:
+            active.append("Wi-Fi")
+        return active
+
+    def _enter_macos(self) -> None:
+        services = self._mac_active_services()
+        if not services:
+            print("[kuaitun] No active macOS network service detected; skipping system proxy setup.")
+            return
+        for svc in services:
+            web_out = run_cmd(["networksetup", "-getwebproxy", svc], check=False).stdout
+            sec_out = run_cmd(["networksetup", "-getsecurewebproxy", svc], check=False).stdout
+            self._mac_prev[svc] = {
+                "web": self._mac_parse_proxy(web_out),
+                "secure": self._mac_parse_proxy(sec_out),
+            }
+            run_cmd(["networksetup", "-setwebproxy", svc, self.host, str(self.port)], check=False)
+            run_cmd(["networksetup", "-setsecurewebproxy", svc, self.host, str(self.port)], check=False)
+        self.active = True
+        print(f"[kuaitun] macOS system proxy enabled ({', '.join(services)}) -> {self.proxy_addr}")
+
+    def _exit_macos(self) -> None:
+        for svc, prev in self._mac_prev.items():
+            w_on, w_srv, w_port = prev["web"]
+            s_on, s_srv, s_port = prev["secure"]
+            if w_on and w_srv:
+                run_cmd(["networksetup", "-setwebproxy", svc, w_srv, w_port], check=False)
+            else:
+                run_cmd(["networksetup", "-setwebproxystate", svc, "off"], check=False)
+            if s_on and s_srv:
+                run_cmd(["networksetup", "-setsecurewebproxy", svc, s_srv, s_port], check=False)
+            else:
+                run_cmd(["networksetup", "-setsecurewebproxystate", svc, "off"], check=False)
+        print("[kuaitun] macOS system proxy restored.")
+
+    def __enter__(self) -> "SystemProxy":
+        if not self.enabled:
+            return self
+        if self.system == "Windows":
+            self._enter_windows()
+        elif self.system == "Darwin":
+            self._enter_macos()
+        else:
+            print(
+                f"[kuaitun] Shell proxy hint: "
+                f"export http_proxy=http://{self.proxy_addr} https_proxy=http://{self.proxy_addr}"
+            )
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         if not self.active:
             return
-        import winreg
-
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.REG_PATH, 0, winreg.KEY_ALL_ACCESS) as key:
-            winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, int(self.prev_enable or 0))
-            if self.prev_server is not None:
-                winreg.SetValueEx(key, "ProxyServer", 0, winreg.REG_SZ, str(self.prev_server))
-        self._notify()
-        print("[kuaitun] 已还原 Windows 系统代理设置")
+        if self.system == "Windows":
+            self._exit_windows()
+        elif self.system == "Darwin":
+            self._exit_macos()
 
 
 def parse_vless_uri(uri: str) -> dict:
     u = urllib.parse.urlsplit(uri.strip())
     if u.scheme != "vless" or not u.username or not u.hostname:
-        sys.exit("[kuaitun] 无效的 vless:// 链接格式")
+        sys.exit("[kuaitun] Invalid vless:// URI format.")
     q = urllib.parse.parse_qs(u.query)
     try:
         return {
@@ -353,39 +508,32 @@ def parse_vless_uri(uri: str) -> dict:
             "sni": q["sni"][0],
             "public_key": q["pbk"][0],
             "short_id": q["sid"][0],
+            "fingerprint": q.get("fp", ["chrome"])[0],
         }
     except KeyError as e:
-        sys.exit(f"[kuaitun] 链接缺少必要参数: {e}")
+        sys.exit(f"[kuaitun] Missing required query parameter in URI: {e}")
 
 
-def cmd_connect(args: argparse.Namespace) -> None:
-    xray_bin = ensure_xray(args.xray_path)
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-
-    if args.uri:
-        prof = parse_vless_uri(args.uri)
-        CLIENT_PROF_FILE.write_text(json.dumps(prof, indent=2), encoding="utf-8")
-        print(f"[kuaitun] 节点凭据已保存到 {CLIENT_PROF_FILE}")
-    elif CLIENT_PROF_FILE.exists():
-        prof = json.loads(CLIENT_PROF_FILE.read_text(encoding="utf-8"))
-    else:
-        sys.exit('[kuaitun] 首次连接请传入服务端输出的链接：kuaitun connect --uri "vless://..."')
-
-    client_cfg = {
+def build_client_config(
+    prof: dict, socks_port: int, http_port: int, smart_routing: bool
+) -> dict:
+    cfg: dict = {
         "log": {"loglevel": "warning"},
         "inbounds": [
             {
                 "tag": "socks-in",
                 "listen": "127.0.0.1",
-                "port": args.socks_port,
+                "port": socks_port,
                 "protocol": "socks",
                 "settings": {"udp": True},
+                "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]},
             },
             {
                 "tag": "http-in",
                 "listen": "127.0.0.1",
-                "port": args.http_port,
+                "port": http_port,
                 "protocol": "http",
+                "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]},
             },
         ],
         "outbounds": [
@@ -412,93 +560,182 @@ def cmd_connect(args: argparse.Namespace) -> None:
                     "security": "reality",
                     "realitySettings": {
                         "serverName": prof["sni"],
-                        "fingerprint": "chrome",
+                        "fingerprint": prof.get("fingerprint", "chrome"),
                         "publicKey": prof["public_key"],
                         "shortId": prof["short_id"],
                         "spiderX": "/",
                     },
                 },
-            }
+            },
+            {"tag": "direct", "protocol": "freedom"},
+            {"tag": "block", "protocol": "blackhole"},
         ],
     }
 
-    CLIENT_CFG_FILE.write_text(json.dumps(client_cfg, indent=2), encoding="utf-8")
-    run_cmd([str(xray_bin), "run", "-test", "-c", str(CLIENT_CFG_FILE)], capture=False)
+    if smart_routing:
+        cfg["routing"] = {
+            "domainStrategy": "IPIfNonMatch",
+            "rules": [
+                {
+                    "type": "field",
+                    "ip": ["geoip:private", "geoip:cn"],
+                    "outboundTag": "direct",
+                },
+                {
+                    "type": "field",
+                    "domain": ["geosite:private", "geosite:cn"],
+                    "outboundTag": "direct",
+                },
+            ],
+        }
+    return cfg
 
+
+def cmd_connect(args: argparse.Namespace) -> None:
+    xray_bin = ensure_xray(args.xray_path)
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+
+    uri = args.uri_pos or args.uri
+    if uri:
+        prof = parse_vless_uri(uri)
+        CLIENT_PROF_FILE.write_text(json.dumps(prof, indent=2), encoding="utf-8")
+        print(f"[kuaitun] Saved profile -> {CLIENT_PROF_FILE}")
+    elif CLIENT_PROF_FILE.exists():
+        prof = json.loads(CLIENT_PROF_FILE.read_text(encoding="utf-8"))
+    else:
+        sys.exit('[kuaitun] No saved profile found. Connect with your URI first: kt "vless://..."')
+
+    smart_routing = not args.global_mode
+    if smart_routing and not has_geo_assets(xray_bin):
+        print(
+            f"[kuaitun] geoip.dat / geosite.dat not found in {xray_bin.parent}; "
+            "falling back to Global Proxy mode."
+        )
+        smart_routing = False
+
+    client_cfg = build_client_config(prof, args.socks_port, args.http_port, smart_routing)
+    CLIENT_CFG_FILE.write_text(json.dumps(client_cfg, indent=2), encoding="utf-8")
+
+    env = xray_env(xray_bin)
+    run_cmd([str(xray_bin), "run", "-test", "-c", str(CLIENT_CFG_FILE)], capture=False, env=env)
+
+    mode_label = "Smart Routing (CN/LAN Direct)" if smart_routing else "Global Proxy"
     http_addr = f"127.0.0.1:{args.http_port}"
-    print(f"[kuaitun] 隧道已连接 -> {prof['host']}:{prof['port']} (SNI: {prof['sni']})")
+    print(f"[kuaitun] Connected -> {prof['host']}:{prof['port']} | Mode: {mode_label}")
     print(f"  SOCKS5 : 127.0.0.1:{args.socks_port}")
     print(f"  HTTP   : {http_addr}")
-    print(f"  验证命令: curl -x http://{http_addr} https://ip.sb")
-    print("（按 Ctrl+C 安全断开连接）")
+    print(f"  Verify : curl -x http://{http_addr} https://ip.sb")
+    print("(Press Ctrl+C to disconnect and cleanly restore system proxy)")
 
-    with WindowsSystemProxy(args.sys_proxy, http_addr):
+    def _handle_sigterm(signum, frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, _handle_sigterm)
+
+    use_sys_proxy = not args.no_proxy
+    with SystemProxy(use_sys_proxy, "127.0.0.1", args.http_port):
         try:
-            subprocess.run([str(xray_bin), "run", "-c", str(CLIENT_CFG_FILE)])
+            subprocess.run([str(xray_bin), "run", "-c", str(CLIENT_CFG_FILE)], env=env)
         except KeyboardInterrupt:
-            print("\n[kuaitun] 隧道已断开")
+            print("\n[kuaitun] Tunnel disconnected.")
 
 
 def cmd_uri(_: argparse.Namespace) -> None:
     if not SERVER_CRED_FILE.exists():
-        sys.exit("[kuaitun] 未找到服务端凭据，请先执行 kuaitun serve")
+        sys.exit("[kuaitun] No server credentials found. Run `sudo kt serve --daemon` first.")
     cred = json.loads(SERVER_CRED_FILE.read_text(encoding="utf-8"))
     print_share_info(cred)
 
 
 def cmd_status(_: argparse.Namespace) -> None:
-    print(f"[kuaitun] 工作目录: {BASE_DIR}")
+    print(f"[kuaitun] Version  : v{__version__}")
+    print(f"[kuaitun] Data Dir : {DATA_DIR}")
+    found = find_local_xray()
+    if found:
+        geo = "geo assets ready" if has_geo_assets(found) else "missing geoip.dat/geosite.dat"
+        print(f"[kuaitun] Xray Bin : {found} ({geo})")
+    else:
+        print(f"[kuaitun] Xray Bin : not installed (will auto-download to {BIN_DIR})")
     if platform.system() == "Linux":
         res = run_cmd(["systemctl", "is-active", SERVICE_NAME], check=False)
         state = res.stdout.strip() or "inactive"
-        print(f"[kuaitun] systemd 服务 ({SERVICE_NAME}): {state}")
+        print(f"[kuaitun] systemd  : {SERVICE_NAME}.service ({state})")
     if SERVER_CRED_FILE.exists():
         cred = json.loads(SERVER_CRED_FILE.read_text(encoding="utf-8"))
-        print(f"[kuaitun] 服务端节点: {cred['host']}:{cred['port']} (SNI: {cred['sni']})")
+        print(f"[kuaitun] Server   : {cred['host']}:{cred['port']} (SNI: {cred['sni']})")
     if CLIENT_PROF_FILE.exists():
         prof = json.loads(CLIENT_PROF_FILE.read_text(encoding="utf-8"))
-        print(f"[kuaitun] 本地已存节点: {prof['host']}:{prof['port']} (SNI: {prof['sni']})")
+        print(f"[kuaitun] Profile  : {prof['host']}:{prof['port']} (SNI: {prof['sni']})")
 
 
 def cmd_stop(_: argparse.Namespace) -> None:
     if platform.system() != "Linux":
-        sys.exit("[kuaitun] stop 子命令仅用于停止 Linux systemd 后台服务")
+        sys.exit("[kuaitun] The `stop` command is only for stopping the Linux systemd service.")
     run_cmd(["systemctl", "stop", SERVICE_NAME], capture=False)
-    print(f"[kuaitun] 已停止 {SERVICE_NAME}.service")
+    print(f"[kuaitun] Stopped {SERVICE_NAME}.service.")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="kuaitun", description="kuaitun 一体化 VLESS + REALITY 隧道工具")
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="kuaitun",
+        description="kuaitun - Minimalist all-in-one VLESS + Vision + REALITY tunnel CLI",
+        epilog=(
+            "Quick examples:\n"
+            '  kt "vless://..."         Save server URI and connect\n'
+            "  kt                       Connect with smart routing + auto system proxy\n"
+            "  kt -g                    Connect in global proxy mode\n"
+            "  sudo kt serve --daemon   Deploy as a background service on Linux"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("-V", "--version", action="version", version=f"kuaitun {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_srv = sub.add_parser("serve", help="服务端初始化并启动")
-    p_srv.add_argument("--host", help="指定服务器公网 IP（默认自动检测）")
-    p_srv.add_argument("--port", type=int, default=443, help="监听端口（默认 443）")
-    p_srv.add_argument("--sni", default="www.microsoft.com", help="伪装目标域名（默认 www.microsoft.com）")
-    p_srv.add_argument("--no-bbr", action="store_true", help="跳过开启 Linux BBR")
-    p_srv.add_argument("--daemon", action="store_true", help="注册为 systemd 后台常驻服务")
-    p_srv.add_argument("--reset", action="store_true", help="强制重新生成 UUID 与 X25519 密钥")
-    p_srv.add_argument("--xray-path", help="手动指定本地 xray 可执行文件路径")
+    p_srv = sub.add_parser("serve", help="Initialize and start the tunnel server")
+    p_srv.add_argument("--host", help="Server public IP (auto-detected by default)")
+    p_srv.add_argument("--port", type=int, default=443, help="Listening TCP port (default: 443)")
+    p_srv.add_argument("--sni", default="www.microsoft.com", help="REALITY target domain (default: www.microsoft.com)")
+    p_srv.add_argument("--no-bbr", action="store_true", help="Skip enabling Linux TCP BBR")
+    p_srv.add_argument("--daemon", action="store_true", help="Install and start as a Linux systemd service")
+    p_srv.add_argument("--reset", action="store_true", help="Regenerate UUID, X25519 keys, and shortId")
+    p_srv.add_argument("--xray-path", help="Path to a custom local xray binary")
     p_srv.set_defaults(func=cmd_serve)
 
-    p_cli = sub.add_parser("connect", help="本地客户端一键连接")
-    p_cli.add_argument("--uri", help="服务端生成的 vless:// 链接（首次必填，后续自动记住）")
-    p_cli.add_argument("--socks-port", type=int, default=10808, help="本地 SOCKS5 端口（默认 10808）")
-    p_cli.add_argument("--http-port", type=int, default=10809, help="本地 HTTP 代理端口（默认 10809）")
-    p_cli.add_argument("--sys-proxy", action="store_true", help="自动接管 Windows 系统代理并在退出时还原")
-    p_cli.add_argument("--xray-path", help="手动指定本地 xray 可执行文件路径")
+    p_cli = sub.add_parser("connect", help="Connect to your server (default subcommand)")
+    p_cli.add_argument("uri_pos", nargs="?", help="vless:// URI from server (saved automatically after first run)")
+    p_cli.add_argument("--uri", help="Pass vless:// URI via flag (legacy compatibility)")
+    p_cli.add_argument("-g", "--global", dest="global_mode", action="store_true", help="Route all traffic through server")
+    p_cli.add_argument("--no-proxy", action="store_true", help="Expose local ports only without modifying OS proxy")
+    p_cli.add_argument("--sys-proxy", action="store_true", help=argparse.SUPPRESS)
+    p_cli.add_argument("--socks-port", type=int, default=10808, help="Local SOCKS5 port (default: 10808)")
+    p_cli.add_argument("--http-port", type=int, default=10809, help="Local HTTP proxy port (default: 10809)")
+    p_cli.add_argument("--xray-path", help="Path to a custom local xray binary")
     p_cli.set_defaults(func=cmd_connect)
 
-    p_uri = sub.add_parser("uri", help="重新打印服务端分享链接")
+    p_uri = sub.add_parser("uri", help="Print the server share URI again")
     p_uri.set_defaults(func=cmd_uri)
 
-    p_st = sub.add_parser("status", help="查看当前服务与配置状态")
+    p_st = sub.add_parser("status", help="Show Xray binary, daemon, and saved profile status")
     p_st.set_defaults(func=cmd_status)
 
-    p_stop = sub.add_parser("stop", help="停止 Linux 后台守护服务")
+    p_stop = sub.add_parser("stop", help="Stop the Linux systemd background service")
     p_stop.set_defaults(func=cmd_stop)
 
-    args = parser.parse_args()
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+
+    # Shortcut routing: bare `kt`, `kt "vless://..."`, or `kt -g` maps directly to `connect`
+    if not raw_args:
+        raw_args = ["connect"]
+    elif raw_args[0] not in SUBCOMMANDS and raw_args[0] not in ("-h", "--help", "-V", "--version"):
+        if raw_args[0].startswith("vless://") or raw_args[0].startswith("-"):
+            raw_args = ["connect", *raw_args]
+
+    parser = build_parser()
+    args = parser.parse_args(raw_args)
     args.func(args)
 
 

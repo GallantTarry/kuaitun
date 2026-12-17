@@ -1,4 +1,9 @@
 .bin/
 .state/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.DS_Store
