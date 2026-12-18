@@ -1,6 +1,6 @@
 # kuaitun
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+English | [简体中文](./README.zh-CN.md)
 
 A minimalist, zero-dependency CLI wrapper around **[Xray-core](https://github.com/XTLS/Xray-core)** (`VLESS + XTLS-Vision + REALITY`).
 
@@ -24,10 +24,10 @@ Deploy on your Ubuntu VM with **one command**, and connect from your computer wi
 You only need two things:
 
 1. **An Ubuntu / Debian VM (VPS)** with a public IP address and `sudo` access (e.g., Google Cloud, AWS, Vultr, DigitalOcean, etc.).
-   - Ubuntu comes with Python 3 pre-installed—nothing extra to install on the server.
+    - Ubuntu comes with Python 3 pre-installed—nothing extra to install on the server.
 2. **Your personal computer** (Windows 10/11, macOS, or Linux) with **Git** and **Python 3.9+** installed.
-   - Check in PowerShell / Terminal: `python --version` (or `python3 --version`).
-   - **Windows beginners**: Download Python from [python.org](https://www.python.org/downloads/) and make sure to check **"Add python.exe to PATH"** at the bottom of the installer before clicking Install.
+    - Check in PowerShell / Terminal: `python --version` (or `python3 --version`).
+    - **Windows beginners**: Download Python from [python.org](https://www.python.org/downloads/) and make sure to check **"Add python.exe to PATH"** at the bottom of the installer before clicking Install.
 
 ---
 
@@ -60,7 +60,7 @@ You do **not** need to configure local SSH keys or remote SSH development tools.
 Paste and run these 4 commands directly inside your Ubuntu VM terminal:
 
 ```bash
-git clone https://github.com/GallantTarry/kuaitun.git
+git clone [https://github.com/GallantTarry/kuaitun.git](https://github.com/GallantTarry/kuaitun.git)
 cd kuaitun
 bash install.sh
 sudo kt serve --daemon
@@ -97,7 +97,7 @@ Back on your own Windows / macOS / Linux computer:
 Open **PowerShell** (Windows) or **Terminal** (macOS / Linux) and run:
 
 ```bash
-git clone https://github.com/GallantTarry/kuaitun.git
+git clone [https://github.com/GallantTarry/kuaitun.git](https://github.com/GallantTarry/kuaitun.git)
 cd kuaitun
 pip install .
 ```
@@ -147,7 +147,7 @@ Available modes:
 
 - **Verify**: Keep the `kt` terminal open, open a second terminal, and run:
   ```bash
-  curl -x http://127.0.0.1:10809 https://ip.sb
+  curl -x [http://127.0.0.1:10809](http://127.0.0.1:10809) [https://ip.sb](https://ip.sb)
   ```
   If it prints your **Ubuntu server's IP address**, everything is working.
 - **Disconnect**: Press **`Ctrl + C`** in the `kt` window. `kuaitun` stops the tunnel and **automatically restores** your Windows/macOS system proxy.
@@ -173,13 +173,13 @@ Shadowrocket supports `VLESS + Vision + REALITY` out of the box:
 1. **Copy the URI**: Run `sudo kt uri` on your Ubuntu server, copy the full `vless://...` URI, and send it securely to your iPhone (delete chat logs afterward so it is not exposed).
 2. **One-tap import**: Open Shadowrocket with the URI in your clipboard. It usually prompts to add the node automatically; if not, tap **`+`** in the top-right corner and import from clipboard.
 3. **Verify key fields** (normally parsed automatically; tap **`ⓘ`** next to the node if it fails to connect):
-   - **Type**: `VLESS`
-   - **Address / Port / UUID**: matches your server output (default port `443`)
-   - **Flow**: `xtls-rprx-vision`
-   - **TLS / Reality**: enabled, with `SNI` (default `www.microsoft.com`), `Public Key`, `Short ID`, and `uTLS` (`chrome`) matching your URI
+    - **Type**: `VLESS`
+    - **Address / Port / UUID**: matches your server output (default port `443`)
+    - **Flow**: `xtls-rprx-vision`
+    - **TLS / Reality**: enabled, with `SNI` (default `www.microsoft.com`), `Public Key`, `Short ID`, and `uTLS` (`chrome`) matching your URI
 4. **Routing mode & test**:
-   - Run **Connectivity Test** on the home screen to verify latency;
-   - Set **Global Routing** to **Config** for smart routing (direct for CN/LAN, proxied for others), or temporarily switch to **Proxy** to test end-to-end connectivity.
+    - Run **Connectivity Test** on the home screen to verify latency;
+    - Set **Global Routing** to **Config** for smart routing (direct for CN/LAN, proxied for others), or temporarily switch to **Proxy** to test end-to-end connectivity.
 
 ---
 
@@ -226,15 +226,15 @@ dns:
     - 223.5.5.5
     - 119.29.29.29
   nameserver:
-    - https://1.1.1.1/dns-query
-    - https://8.8.8.8/dns-query
+    - [https://1.1.1.1/dns-query](https://1.1.1.1/dns-query)
+    - [https://8.8.8.8/dns-query](https://8.8.8.8/dns-query)
   nameserver-policy:
     "geosite:cn,private":
       - 223.5.5.5
       - 119.29.29.29
     "+.youtube.com,+.youtu.be,+.ytimg.com,+.googlevideo.com,+.ggpht.com,+.google.com,+.gstatic.com,+.googleapis.com,+.gvt1.com,+.gvt2.com":
-      - https://1.1.1.1/dns-query
-      - https://8.8.8.8/dns-query
+      - [https://1.1.1.1/dns-query](https://1.1.1.1/dns-query)
+      - [https://8.8.8.8/dns-query](https://8.8.8.8/dns-query)
 
 proxies:
   - name: "kuaitun"
@@ -301,16 +301,16 @@ rules:
 2. **Rule order matters (Google / YouTube / non-CN must precede `GEOSITE,cn`)**:
    In some `geosite.dat` builds, Google/YouTube login and asset domains such as `gstatic.com` and `googleapis.com` carry an `@cn` tag. Placing `GEOSITE,cn,DIRECT` before them causes the classic symptom: **YouTube works in Global mode, but fails to load or sign in under Rule mode**.
 3. **DNS anti-pollution & `no-resolve`**:
-   - Keep `no-resolve` on `GEOIP,CN,DIRECT,no-resolve` so foreign domains do not trigger local DNS lookups before matching proxy rules;
-   - When `respect-rules: true` is enabled, `proxy-server-nameserver` must be configured with direct IP DNS servers (e.g., `223.5.5.5`) to avoid circular DNS resolution loops.
+    - Keep `no-resolve` on `GEOIP,CN,DIRECT,no-resolve` so foreign domains do not trigger local DNS lookups before matching proxy rules;
+    - When `respect-rules: true` is enabled, `proxy-server-nameserver` must be configured with direct IP DNS servers (e.g., `223.5.5.5`) to avoid circular DNS resolution loops.
 4. **Blocking UDP 443 (QUIC) improves desktop YouTube playback**:
    The first rule (`AND,((NETWORK,UDP),(DST-PORT,443)),REJECT`) disables HTTP/3 (QUIC) over UDP and forces Chrome/Edge onto TCP (HTTP/2), preventing buffering stalls on desktop YouTube. Setting `ipv6: false` also avoids slow IPv6 routing on certain ISPs.
 5. **Edit inside Clash Verge Rev, not the original desktop file**:
    When importing a `Local` profile, Clash Verge Rev copies the file into its internal directory—later edits to the original file on disk will not take effect. Always right-click the profile card under **Profiles** → **Edit File** → save. Also never omit `proxy-groups:` or `rules:`, or Rule mode will show no `PROXY` group and send all traffic `DIRECT`.
 6. **Clock sync, GeoData, and credential security**:
-   - **System clock**: REALITY handshakes are sensitive to clock drift. On Windows, run **Sync now** under `Settings → Time & language → Date & time`;
-   - **Missing GeoData error**: If saving the YAML complains about missing `geosite.dat` / `geoip.dat`, temporarily switch to **Global** mode and click **Update GeoData** in Settings;
-   - **Keep secrets private**: Never commit a `.yaml` file containing your real IP, UUID, `public-key`, or `short-id` to a public Git repository or chat group.
+    - **System clock**: REALITY handshakes are sensitive to clock drift. On Windows, run **Sync now** under `Settings → Time & language → Date & time`;
+    - **Missing GeoData error**: If saving the YAML complains about missing `geosite.dat` / `geoip.dat`, temporarily switch to **Global** mode and click **Update GeoData** in Settings;
+    - **Keep secrets private**: Never commit a `.yaml` file containing your real IP, UUID, `public-key`, or `short-id` to a public Git repository or chat group.
 
 > **Zero-YAML desktop alternative**: If you prefer a desktop GUI without editing YAML, **v2rayN** uses `Xray-core` natively—just copy your `vless://...` URI and press **`Ctrl + V`** in v2rayN.
 
@@ -369,16 +369,16 @@ rm -rf ~/.kuaitun ~/kuaitun
    pip uninstall -y kuaitun
    ```
 3. Delete saved local profiles and the cloned folder:
-   - **Windows (PowerShell)**:
-     ```powershell
-     Remove-Item -Recurse -Force "$HOME\.kuaitun"
-     ```
-     *(Then delete your cloned `kuaitun` folder manually.)*
-   - **macOS / Linux**:
-     ```bash
-     rm -rf ~/.kuaitun
-     ```
-     *(Then delete your cloned `kuaitun` folder manually.)*
+    - **Windows (PowerShell)**:
+      ```powershell
+      Remove-Item -Recurse -Force "$HOME\.kuaitun"
+      ```
+      *(Then delete your cloned `kuaitun` folder manually.)*
+    - **macOS / Linux**:
+      ```bash
+      rm -rf ~/.kuaitun
+      ```
+      *(Then delete your cloned `kuaitun` folder manually.)*
 
 ---
 
@@ -454,4 +454,4 @@ Check these three items:
 ## Credits & License
 
 - Powered by [XTLS/Xray-core](https://github.com/XTLS/Xray-core) (MPL-2.0)
-- Distributed under the [MIT License](LICENSE)
+- Distributed under the [MIT License](./LICENSE)

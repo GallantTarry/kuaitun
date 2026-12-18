@@ -1,6 +1,6 @@
 # kuaitun
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](./README.md) | 简体中文
 
 基于 **[Xray-core](https://github.com/XTLS/Xray-core)**（`VLESS + XTLS-Vision + REALITY`）的极简零依赖命令行隧道工具。
 
@@ -24,10 +24,10 @@
 只需要准备好两样东西：
 
 1. **一台海外 Ubuntu / Debian 虚拟机（云服务器）**：拥有公网 IP 和 `sudo` 权限（如 Google Cloud、AWS、Vultr、DigitalOcean 等）。
-   - Ubuntu 系统天生自带 Python 3，服务器上不用装任何运行环境。
+    - Ubuntu 系统天生自带 Python 3，服务器上不用装任何运行环境。
 2. **你的个人电脑**：Windows 10/11、macOS 或 Linux，已安装 **Git** 和 **Python 3.9 及以上版本**。
-   - 检查 Python：打开 PowerShell / 终端，输入 `python --version`（macOS/Linux 用 `python3 --version`），看到 `Python 3.x.x` 即可。
-   - **Windows 小白注意**：如果还没装 Python，去 [python.org](https://www.python.org/downloads/) 下载安装时，**务必勾选安装界面最底部的 `Add python.exe to PATH`**！
+    - 检查 Python：打开 PowerShell / 终端，输入 `python --version`（macOS/Linux 用 `python3 --version`），看到 `Python 3.x.x` 即可。
+    - **Windows 小白注意**：如果还没装 Python，去 [python.org](https://www.python.org/downloads/) 下载安装时，**务必勾选安装界面最底部的 `Add python.exe to PATH`**！
 
 ---
 
@@ -173,13 +173,13 @@ Shadowrocket 原生支持 `VLESS + Vision + REALITY`，导入最省心：
 1. **复制链接**：在服务器终端执行 `sudo kt uri`，复制整条 `vless://...` 链接并传到手机（用完建议及时清理聊天记录，勿公开分享）。
 2. **自动识别导入**：复制链接后打开 Shadowrocket，通常会直接弹出 **“是否添加剪贴板中的节点”**，点击确定即可；如果没弹窗，点右上角 **`+`**，从剪贴板导入或手动填写。
 3. **核对关键参数**（通常会自动解析完整；若连不上，点节点右侧 **`ⓘ`** 确认）：
-   - **类型**：`VLESS`
-   - **地址 / 端口 / UUID**：与服务端输出一致（默认端口 `443`）
-   - **流控（Flow）**：`xtls-rprx-vision`
-   - **TLS / Reality**：已开启，且 `SNI`（默认 `www.microsoft.com`）、`公钥（Public Key）`、`Short ID` 和 `uTLS`（`chrome`）与链接完全一致
+    - **类型**：`VLESS`
+    - **地址 / 端口 / UUID**：与服务端输出一致（默认端口 `443`）
+    - **流控（Flow）**：`xtls-rprx-vision`
+    - **TLS / Reality**：已开启，且 `SNI`（默认 `www.microsoft.com`）、`公钥（Public Key）`、`Short ID` 和 `uTLS`（`chrome`）与链接完全一致
 4. **设置路由模式并测速**：
-   - 首页点击 **连通性测试** 确认节点出现毫秒数；
-   - **全局路由** 建议选 **配置（Config）**（国内直连、海外走代理）；排障测试时可临时切到 **代理（Proxy）** 确认整条链路是否通畅。
+    - 首页点击 **连通性测试** 确认节点出现毫秒数；
+    - **全局路由** 建议选 **配置（Config）**（国内直连、海外走代理）；排障测试时可临时切到 **代理（Proxy）** 确认整条链路是否通畅。
 
 ---
 
@@ -301,16 +301,16 @@ rules:
 2. **规则顺序绝不能写反（Google / YouTube / 海外域名必须在 `GEOSITE,cn` 之前）**：
    在部分 `geosite.dat` 规则库中，`gstatic.com`、`googleapis.com` 等 Google/YouTube 登录与静态资源域名带有 `@cn` 标记。如果把 `GEOSITE,cn,DIRECT` 排在前面，就会出现 **“切到全局模式秒开 YouTube，切回规则模式就一直转圈或无法登录”** 的现象。
 3. **DNS 防污染与 `no-resolve` 不能省**：
-   - `GEOIP,CN,DIRECT,no-resolve` 必须带 `no-resolve`，否则命中规则时会先在本地发起 DNS 查询，容易被污染或超时；
-   - 开启 `respect-rules: true` 时必须同时配置纯 IP 的 `proxy-server-nameserver`（如 `223.5.5.5`），避免 DNS 与代理规则互相等待造成死循环。
+    - `GEOIP,CN,DIRECT,no-resolve` 必须带 `no-resolve`，否则命中规则时会先在本地发起 DNS 查询，容易被污染或超时；
+    - 开启 `respect-rules: true` 时必须同时配置纯 IP 的 `proxy-server-nameserver`（如 `223.5.5.5`），避免 DNS 与代理规则互相等待造成死循环。
 4. **屏蔽 UDP 443（QUIC）显著改善电脑端 YouTube 体验**：
    模板第一条规则 `AND,((NETWORK,UDP),(DST-PORT,443)),REJECT` 用于拦截浏览器的 HTTP/3（QUIC）连接，强制 Chrome / Edge 回退到在代理隧道下更稳定的 TCP（HTTP/2），能有效缓解电脑端看 YouTube 卡顿缓冲的问题；配合 `ipv6: false` 也可避免部分宽带 IPv6 绕路拖慢连接。
 5. **事后修改配置要在软件里点「编辑文件」，不要只改桌面原文件**：
    用 `Local` 方式导入时，Clash Verge Rev 会把 `.yaml` 复制一份存进软件内部目录，后续改桌面原文件不会同步生效。正确改法是：**订阅 → 右键配置卡片 → 编辑文件 → 覆写保存**。另外，切勿只粘贴 `proxies:` 而漏掉 `proxy-groups:` 和 `rules:`，否则规则模式下页面不会出现 `PROXY` 分组，所有流量会默认直连。
 6. **系统校时、GeoData 缺失与密钥安全**：
-   - **系统时间**：REALITY 握手对时间误差敏感，若延迟一直超时，先在 Windows「设置 → 时间和语言 → 日期和时间」点一次 **立即同步**；
-   - **缺少 GeoData 报错**：若保存 YAML 时提示找不到 `geosite.dat` / `geoip.dat`，可先临时切 **全局** 模式，在 Clash Verge Rev 设置中点一次 **更新 GeoData**；
-   - **凭据保密**：切勿把填好真实 IP、UUID、`public-key`、`short-id` 的 `.yaml` 文件上传到公开 Git 仓库、博客或群聊中。
+    - **系统时间**：REALITY 握手对时间误差敏感，若延迟一直超时，先在 Windows「设置 → 时间和语言 → 日期和时间」点一次 **立即同步**；
+    - **缺少 GeoData 报错**：若保存 YAML 时提示找不到 `geosite.dat` / `geoip.dat`，可先临时切 **全局** 模式，在 Clash Verge Rev 设置中点一次 **更新 GeoData**；
+    - **凭据保密**：切勿把填好真实 IP、UUID、`public-key`、`short-id` 的 `.yaml` 文件上传到公开 Git 仓库、博客或群聊中。
 
 > **桌面端懒人替代方案**：如果你不想折腾 YAML，Windows 上也可以直接用 **v2rayN**（底层同样是 `Xray-core`），复制 `vless://...` 链接后打开主界面按 **`Ctrl + V`** 即可直接导入使用。
 
@@ -369,16 +369,16 @@ rm -rf ~/.kuaitun ~/kuaitun
    pip uninstall -y kuaitun
    ```
 3. 删除本地保存的节点配置文件夹和项目目录：
-   - **Windows（PowerShell）**：
-     ```powershell
-     Remove-Item -Recurse -Force "$HOME\.kuaitun"
-     ```
-     *（然后手动把你克隆下来的 `kuaitun` 文件夹删掉即可。）*
-   - **macOS / Linux**：
-     ```bash
-     rm -rf ~/.kuaitun
-     ```
-     *（然后删掉你克隆下来的 `kuaitun` 文件夹即可。）*
+    - **Windows（PowerShell）**：
+      ```powershell
+      Remove-Item -Recurse -Force "$HOME\.kuaitun"
+      ```
+      *（然后手动把你克隆下来的 `kuaitun` 文件夹删掉即可。）*
+    - **macOS / Linux**：
+      ```bash
+      rm -rf ~/.kuaitun
+      ```
+      *（然后删掉你克隆下来的 `kuaitun` 文件夹即可。）*
 
 ---
 
@@ -454,4 +454,4 @@ rm -rf ~/.kuaitun ~/kuaitun
 ## 致谢与开源协议
 
 - 底层核心：[XTLS/Xray-core](https://github.com/XTLS/Xray-core)（MPL-2.0）
-- 本项目基于 [MIT License](LICENSE) 开源
+- 本项目基于 [MIT License](./LICENSE) 开源
